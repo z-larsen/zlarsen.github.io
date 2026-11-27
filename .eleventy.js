@@ -25,6 +25,13 @@ module.exports = function (eleventyConfig) {
     return `${mins} min read`;
   });
 
+  // Home page "Recent Posts": the newest posts that don't already have a pinned card.
+  // Filtering first keeps the limit from counting pinned posts it then skips.
+  eleventyConfig.addFilter('unpinned', (posts) =>
+    posts.filter((post) => !post.data.pinned),
+  );
+  eleventyConfig.addFilter('head', (items, count) => items.slice(0, count));
+
   // Group posts by category (excludes pinned posts — handled separately in template).
   // Known categories render in a curated order; any other category is appended
   // alphabetically so no post is ever hidden. 'Other' always sorts last.
