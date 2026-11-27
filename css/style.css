@@ -518,6 +518,12 @@ nav#main-nav a.active {
   margin-bottom: 0.5rem;
 }
 
+.post-card-updated::before {
+  content: '\00b7';
+  content: '\00b7' / '';
+  margin: 0 0.35rem 0 0.15rem;
+}
+
 .post-card-title {
   font-size: 1.2rem;
   font-weight: 600;
@@ -676,6 +682,12 @@ nav#main-nav a.active {
   color: var(--color-text-muted);
 }
 
+.post-meta .post-updated::before {
+  content: '\00b7';
+  content: '\00b7' / '';
+  margin-right: 0.75rem;
+}
+
 .post-meta .tags {
   display: flex;
   flex-wrap: wrap;
@@ -800,6 +812,19 @@ nav#main-nav a.active {
 .post-content figure {
   margin: 2rem 0;
   text-align: center;
+}
+
+.post-content .badges {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.post-content .badges img {
+  display: inline-block;
+  margin: 0 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  vertical-align: middle;
 }
 
 .post-content figure img {

@@ -24,10 +24,13 @@ title: Home
           {%- if post.data.pinned -%}
         <article class="post-card post-card--pinned">
           <div class="post-card-body">
-            <time class="post-card-date" datetime="{{ post.date | htmlDateString }}">
+            <div class="post-card-date">
               <span class="pin-badge" aria-label="Pinned post">📌 Pinned</span>
-              {{ post.date | readableDate }}
-            </time>
+              <time datetime="{{ post.date | htmlDateString }}">{{ post.date | readableDate }}</time>
+              {%- if post.data.lastUpdated %}
+              <span class="post-card-updated">Last updated <time datetime="{{ post.data.lastUpdated | htmlDateString }}">{{ post.data.lastUpdated | readableDate }}</time></span>
+              {%- endif %}
+            </div>
             <span class="post-card-reading-time">{{ post.templateContent | readingTime }}</span>
             <h3 class="post-card-title"><a href="{{ post.url }}">{{ post.data.title }}</a></h3>
             {% if post.data.excerpt %}
@@ -51,10 +54,13 @@ title: Home
           {%- if not post.data.pinned and loop.index0 < 9 -%}
         <article class="post-card{% if post.data.tool %} post-card--tool{% endif %}">
           <div class="post-card-body">
-            <time class="post-card-date" datetime="{{ post.date | htmlDateString }}">
+            <div class="post-card-date">
               {% if post.data.tool %}<span class="tool-badge" aria-label="Tool">🛠️ Tool</span>{% endif %}
-              {{ post.date | readableDate }}
-            </time>
+              <time datetime="{{ post.date | htmlDateString }}">{{ post.date | readableDate }}</time>
+              {%- if post.data.lastUpdated %}
+              <span class="post-card-updated">Last updated <time datetime="{{ post.data.lastUpdated | htmlDateString }}">{{ post.data.lastUpdated | readableDate }}</time></span>
+              {%- endif %}
+            </div>
             <span class="post-card-reading-time">{{ post.templateContent | readingTime }}</span>
             <h3 class="post-card-title"><a href="{{ post.url }}">{{ post.data.title }}</a></h3>
             {% if post.data.excerpt %}

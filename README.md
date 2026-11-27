@@ -33,7 +33,7 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 | 2026-04-22 | [Why AI Cost Optimization Is Different from Traditional FinOps](posts/2026-04-22-finops-for-ai.md)                     |
 | 2026-04-18 | [Azure Landing Zone: Brownfield Transition Guide](posts/2026-04-18-azure-landing-zone-brownfield.md)                   |
 | 2026-04-18 | [Microsoft AI Tools Compared: M365 Copilot vs Copilot Studio vs Foundry](posts/2026-04-18-microsoft-ai-tools-compared.md) |
-| 2026-04-16 | [Azure FinOps Multitool: A Fast Track to Cost Optimization](posts/2026-4-16-azure-finops-multitool.md)                 |
+| 2026-04-16 | [FinOps Explorer: A Fast Track to Cost Optimization](posts/2026-04-16-finops-explorer.md)                             |
 | 2026-03-18 | [New to Azure? Start Here](posts/2026-03-18-new-to-azure-start-here.md)                                                |
 | 2026-03-18 | [Azure Networking Fundamentals](posts/2026-03-18-azure-networking-fundamentals.md)                                     |
 | 2026-03-18 | [Azure Storage & Database Fundamentals](posts/2026-03-18-azure-storage-database-fundamentals.md)                       |
@@ -48,10 +48,18 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 
 ## Tools
 
-| Tool                                                                         | Description                                                                           |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [Azure FinOps Multitool](https://github.com/z-larsen/Azure-FinOps-Multitool) | Tenant-wide FinOps scanner -- costs, tags, optimization, policy, and maturity scoring |
-| [Azure Resource Tagger](https://github.com/z-larsen/AzureResourceTagger)     | Bulk tag scanning, gap analysis, and application for Azure subscriptions              |
+| Tool                                                                     | Description                                                                                                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| [FinOps Explorer](https://github.com/z-larsen/FinOps-Explorer)           | Unofficial standalone terminal UI for read-only Azure FinOps scans, pre-credit forecasting, and workload-growth analysis |
+| [Azure Resource Tagger](https://github.com/z-larsen/AzureResourceTagger) | Bulk tag scanning, gap analysis, and application for Azure subscriptions                                                  |
+
+## Post dates
+
+Each post shows its original `date` and, when the post changed on a later day, a **Last updated** date next to it (on the post, the blog list, and the home page).
+
+- The update date is the date of the post's last git commit, so the deploy workflow checks out full history (`fetch-depth: 0`). See `_data/postCommitDates.js` and `posts/posts.11tydata.js`.
+- To override it, set `updated: YYYY-MM-DD` in the post's front matter.
+- The label is hidden when the last update falls on the posting date, and in a shallow clone, where git can't give real dates, unless `updated` is set.
 
 ## Stack
 
