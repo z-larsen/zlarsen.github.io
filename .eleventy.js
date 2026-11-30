@@ -32,6 +32,13 @@ module.exports = function (eleventyConfig) {
   );
   eleventyConfig.addFilter('head', (items, count) => items.slice(0, count));
 
+  // Wrap Markdown tables so a wide one scrolls inside the post instead of
+  // stretching the whole page on narrow screens.
+  eleventyConfig.amendLibrary('md', (md) => {
+    md.renderer.rules.table_open = () => '<div class="table-wrap">\n<table>\n';
+    md.renderer.rules.table_close = () => '</table>\n</div>\n';
+  });
+
   // Group posts by category (excludes pinned posts — handled separately in template).
   // Known categories render in a curated order; any other category is appended
   // alphabetically so no post is ever hidden. 'Other' always sorts last.

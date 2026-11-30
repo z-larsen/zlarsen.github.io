@@ -88,6 +88,9 @@ a:hover {
 
 main.container {
   flex: 1;
+  /* A flex item with auto side margins doesn't stretch, so without an explicit
+     width <main> shrink-wraps to its widest content and overflows narrow screens. */
+  width: 100%;
   padding-top: 2rem;
   padding-bottom: 4rem;
 }
@@ -707,6 +710,7 @@ nav#main-nav a.active {
   color: var(--color-text);
   font-size: 1.05rem;
   line-height: 1.8;
+  overflow-wrap: break-word;
 }
 
 .post-content h2 {
@@ -847,6 +851,17 @@ nav#main-nav a.active {
   border-collapse: collapse;
   margin: 1.5rem 0;
   font-size: 0.925rem;
+}
+
+/* Tables are wrapped in .table-wrap (see .eleventy.js) so wide ones scroll. The
+   margin moves to the wrapper to keep the same spacing around the table. */
+.post-content .table-wrap {
+  margin: 1.5rem 0;
+  overflow-x: auto;
+}
+
+.post-content .table-wrap table {
+  margin: 0;
 }
 
 .post-content th,
