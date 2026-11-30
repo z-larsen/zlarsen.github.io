@@ -519,12 +519,29 @@ nav#main-nav a.active {
   font-weight: 500;
   color: var(--color-text-subtle);
   margin-bottom: 0.5rem;
+  /* Clips the separator dot below when "Last updated" wraps onto its own line */
+  overflow: hidden;
 }
 
+/* Room for the separator dot that hangs before the "Last updated" label */
+.post-card-date > time {
+  padding-right: 0.9rem;
+}
+
+.post-card-updated {
+  position: relative;
+  /* Wraps as one unit instead of splitting the date across two lines */
+  display: inline-block;
+}
+
+/* The dot hangs in the gap before the label instead of sitting inside it, so
+   when the label wraps it falls outside the clipped container and disappears
+   rather than dangling at the start of the line. */
 .post-card-updated::before {
   content: '\00b7';
   content: '\00b7' / '';
-  margin: 0 0.35rem 0 0.15rem;
+  position: absolute;
+  left: -0.65rem;
 }
 
 .post-card-title {
@@ -678,6 +695,8 @@ nav#main-nav a.active {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+  /* Clips the separator dot below when "Last updated" wraps onto its own line */
+  overflow: hidden;
 }
 
 .post-meta time {
@@ -685,10 +704,20 @@ nav#main-nav a.active {
   color: var(--color-text-muted);
 }
 
+/* Same hanging separator as .post-card-updated */
+.post-meta > time:has(+ .post-updated) {
+  padding-right: 0.35rem;
+}
+
+.post-meta .post-updated {
+  position: relative;
+}
+
 .post-meta .post-updated::before {
   content: '\00b7';
   content: '\00b7' / '';
-  margin-right: 0.75rem;
+  position: absolute;
+  left: -0.65rem;
 }
 
 .post-meta .tags {
