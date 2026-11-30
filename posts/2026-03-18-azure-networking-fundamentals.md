@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure Networking Fundamentals"
 date: 2026-03-18
+updated: 2026-11-30
 tags: [posts, Azure, Networking, VNet, NSG, Fundamentals]
 excerpt: "Virtual Networks, subnets, private endpoints, NSGs, routing, VNet peering, and firewall concepts. Everything you need to understand Azure networking."
 hidden: true
@@ -47,7 +48,7 @@ VNet: 10.0.0.0/16 (65,536 IP addresses)
 Key rules:
 - Azure reserves **5 IPs** in each subnet (first 4 + last 1)
 - Subnets cannot overlap within a VNet
-- You cannot change a subnet's address range after creation (must recreate)
+- You can change a subnet's address range while no resources are deployed in it; see [Manage subnets](https://learn.microsoft.com/azure/virtual-network/virtual-network-manage-subnet)
 
 > Reference: [Plan VNets](https://learn.microsoft.com/azure/virtual-network/virtual-network-vnet-plan-design-arm)
 
@@ -137,7 +138,7 @@ Each rule has:
 | 100 | Allow-HTTPS | Inbound | Allow | Internet | 443 | TCP |
 | 110 | Allow-HTTP | Inbound | Allow | Internet | 80 | TCP |
 | 120 | Allow-SSH-Mgmt | Inbound | Allow | 10.0.4.0/24 | 22 | TCP |
-| 65000 | Deny-All-Inbound | Inbound | Deny | Any | Any | Any |
+| 65500 | DenyAllInBound (default) | Inbound | Deny | Any | Any | Any |
 
 ### Default Rules
 
@@ -146,7 +147,7 @@ Azure creates default rules with very high priority numbers (65000+):
 - **AllowAzureLoadBalancerInBound** — Allow health probes
 - **DenyAllInBound** — Block everything else
 
-**Key takeaway:** NSGs are "deny by default"; you must explicitly allow traffic.
+Outbound defaults also include **AllowVnetOutBound** and **AllowInternetOutBound**. **Key takeaway:** NSGs deny inbound internet traffic by default, not all traffic. An outbound allow rule doesn't create an internet connectivity path.
 
 ### Layered Security Pattern
 
@@ -257,12 +258,15 @@ Key features:
 
 ### Egress Traffic Control
 
-By default, Azure resources can access the internet and all outbound traffic is allowed (unless an NSG blocks it).
+For the API version released after **March 31, 2026**, new virtual networks default to private subnets (`defaultOutboundAccess: false`). The portal already defaults to private subnets. VMs in them need an **explicit outbound method** to reach public endpoints, including Windows Update and activation. Existing VNets aren't automatically changed, and deployments using earlier API versions retain the earlier default behavior.
+
+Configure a NAT Gateway, Standard Load Balancer outbound rules, or a routed firewall/NVA egress path before a VM needs internet access. NSGs and service tags filter traffic; they don't supply source NAT. For an existing subnet, establish and test explicit egress before making it private, and plan the required VM stop/deallocate operation. See Microsoft's [default outbound access scope and transition guidance](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access).
 
 **Best practice approaches:**
 1. **Allow-list** — Block all outbound by default, explicitly allow needed destinations
 2. **Azure Firewall** — Route all outbound through a firewall for inspection
 3. **Service Tags** — Use NSGs with service tags to limit outbound to Azure services only
+4. **NAT Gateway** — Provide predictable outbound public IPs without assigning public IPs to individual VMs
 
 ---
 
@@ -270,7 +274,7 @@ By default, Azure resources can access the internet and all outbound traffic is 
 
 1. VNets are isolated by default — you must explicitly connect them
 2. Use **Private Endpoints** for production workloads
-3. NSGs are deny-by-default — explicitly allow what you need
+3. NSGs deny inbound internet traffic by default; configure outbound connectivity and filtering separately
 4. Use **hub-and-spoke** topology for shared services
 5. Plan IP addresses carefully to avoid conflicts with on-premises ranges
 

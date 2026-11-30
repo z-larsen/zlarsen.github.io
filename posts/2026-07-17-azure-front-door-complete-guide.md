@@ -1,18 +1,19 @@
 ---
 layout: post.njk
-title: "Azure Front Door: What It Is, How to Deploy It, and Every Config Option Explained"
+title: "Azure Front Door: Deployment, Key Settings, and Edge Features"
 date: 2026-07-17
+updated: 2026-11-30
 tags: [posts, azure, networking, front-door, cdn, waf, edge-actions, load-balancing]
 category: Networking
-excerpt: "A complete, docs-validated guide to Azure Front Door, the global CDN and Layer 7 load balancer. What it is, a step-by-step deployment in the portal and Azure CLI, an explanation of every configuration option, when to reach for it, and a look at the new Edge Actions preview that runs custom JavaScript at the edge."
+excerpt: "Deploy Azure Front Door and understand its key routing, caching, and WAF settings. Updated with Premium mTLS, JWT authentication policy preview, and current Edge Actions capabilities and limitations."
 ---
 <!-- markdownlint-disable -->
 
-# Azure Front Door: What It Is, How to Deploy It, and Every Config Option Explained
+# Azure Front Door: Deployment, Key Settings, and Edge Features
 
 Every millisecond between your users and your app is a tax. A user in Sydney hitting an origin in East US pays that tax on every request: TLS handshakes, round trips, cold connections. Azure Front Door is Microsoft's answer: a global entry point that terminates connections close to the user, routes intelligently to the healthiest and fastest origin, caches what it can, and inspects everything through a web application firewall before it ever reaches your code.
 
-This post covers what Front Door is, how to deploy one step by step (portal and Azure CLI), what every configuration option actually does, when Front Door is the right tool, and the new **Edge Actions** preview that lets you run custom JavaScript at Microsoft's edge. Every claim here is cross-referenced against the official Microsoft Learn documentation, with links throughout.
+This post covers Front Door deployment, key settings, and edge capabilities using Microsoft's documentation. **Reviewed November 30, 2026:** Premium mTLS is generally available, JWT authentication policies are in public preview, and Edge Actions client-response invocations have a documented temporary outage. Check the linked service guidance before enabling a feature.
 
 ## What Is Azure Front Door?
 
@@ -29,8 +30,8 @@ Front Door operates at **OSI Layer 7** (the application layer), which means it m
 
 Per the [overview docs](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-overview), the key benefits include:
 
-- **Global scale on Microsoft's network**: more than 192 edge locations across 109 metro areas, connected to Azure over a private enterprise-grade WAN. Microsoft cites latency improvements of up to three times.
-- **Acceleration**: [anycast](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-traffic-acceleration) routing and split TCP shorten the round trips between user and edge.
+- **Global scale on Microsoft's network**: global and local edge locations connected to Azure over Microsoft's WAN. Use the current [edge-location list](https://learn.microsoft.com/azure/frontdoor/edge-locations-by-region), rather than a fixed count, for coverage planning.
+- **Acceleration**: [edge routing and split TCP](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-traffic-acceleration) shorten the round trips between user and edge.
 - **TLS offload at the edge** with integrated, free, auto-rotating managed certificates.
 - **Native IPv6 and HTTP/2** support end to end.
 - **Intelligent routing** across origins with [health-probe](https://learn.microsoft.com/en-us/azure/frontdoor/health-probes) monitoring and automatic global failover.
@@ -41,7 +42,7 @@ If you've read my [Application Gateway post](/posts/2026-04-25-azure-application
 
 ## Standard vs. Premium: Which Tier?
 
-New Front Door deployments use one of two tiers: **Standard** or **Premium**. (Azure Front Door *classic* no longer supports new profile creation as of August 15, 2025 and [retires on March 31, 2027](https://learn.microsoft.com/en-us/azure/frontdoor/tier-migration), so don't build anything new on it.)
+New Front Door deployments use **Standard** or **Premium**. Classic is on a retirement path: new profile creation ended in 2025 and it [retires on March 31, 2027](https://learn.microsoft.com/azure/frontdoor/classic-retirement-faq). Classic managed certificates are no longer supported; certificates renewed before the cutoff were only valid through **April 14, 2026**. Remaining classic deployments need BYOC or migration, not an expectation that managed renewal will resume.
 
 The practical difference comes down to security features. Here's the docs-sourced comparison from the [tier comparison](https://learn.microsoft.com/en-us/azure/frontdoor/standard-premium/tier-comparison):
 
@@ -57,6 +58,9 @@ The practical difference comes down to security features. Here's the docs-source
 | **Microsoft-managed WAF rule set**                      |    —     |    ✓    |
 | **Bot protection**                                      |    —     |    ✓    |
 | **Private Link connection to origin**                   |    —     |    ✓    |
+| **Client certificate authentication (mTLS), GA**        |    —     |    ✓    |
+| **Entra JWT authentication policy, public preview**     |    —     |    ✓    |
+| Managed identity for origin authentication, preview     |    ✓     |    ✓    |
 
 **Rule of thumb:** choose **Premium** if you need Microsoft-managed WAF rule sets, bot protection, or Private Link to a private origin. Choose **Standard** for content delivery and acceleration where custom WAF rules are enough. You can [upgrade Standard to Premium](https://learn.microsoft.com/en-us/azure/frontdoor/tier-upgrade) later without re-creating the profile; there is no seamless downgrade.
 
@@ -103,7 +107,7 @@ After creation it takes a few minutes to propagate globally, then you browse the
 
 ### Option B: The Azure CLI (`az afd`)
 
-This sequence mirrors the official [Create an Azure Front Door using Azure CLI quickstart](https://learn.microsoft.com/en-us/azure/frontdoor/create-front-door-cli), which deploys a profile in front of two Web Apps in different regions for active/active global failover.
+This sequence follows the official [Azure CLI quickstart](https://learn.microsoft.com/en-us/azure/frontdoor/create-front-door-cli). Run the multiline commands in **Bash**, for example in Azure Cloud Shell. Create the two regional Web App origins first using that quickstart, and replace the example hostnames with your actual apps; the snippets below create the Front Door configuration, not the apps.
 
 <figure>
   <a href="https://learn.microsoft.com/en-us/azure/frontdoor/create-front-door-cli">
@@ -199,17 +203,30 @@ az network front-door waf-policy managed-rules add \
     --type Microsoft_DefaultRuleSet \
     --action Block \
     --version 2.2
+
+wafPolicyId=$(az network front-door waf-policy show \
+    --name contosoWAF --resource-group myRGFD --query id --output tsv)
+endpointId=$(az afd endpoint show \
+    --endpoint-name contosofrontend --profile-name contosoafd \
+    --resource-group myRGFD --query id --output tsv)
+
+az afd security-policy create \
+    --resource-group myRGFD \
+    --profile-name contosoafd \
+    --security-policy-name contososecurity \
+    --domains "$endpointId" \
+    --waf-policy "$wafPolicyId"
 ```
 
-Get the endpoint hostname with `az afd endpoint show`, then browse to `contosofrontend-<hash>.z01.azurefd.net`. Requests route to the least-latent healthy origin. Stop one Web App and refresh: Front Door fails over automatically. That's the point.
+Creating a WAF policy alone doesn't protect the endpoint: the **security-policy association** above is required. Add custom domain resource IDs to the association when you onboard them. Get the endpoint hostname with `az afd endpoint show`, then test healthy routing and a controlled origin failure after global propagation.
 
 ### Option C: Bicep / ARM / PowerShell
 
 For repeatable, reviewable infrastructure, define the same objects in [Bicep or ARM templates](https://learn.microsoft.com/en-us/azure/frontdoor/create-front-door-bicep) (`Microsoft.Cdn/profiles` and children), or use PowerShell. Front Door integrates with Azure DevOps–friendly tooling across SDKs, the CLI, and templates.
 
-## Every Configuration Option, Explained
+## Key Configuration Options
 
-This is the part most guides skip. Here's what each knob actually does.
+These are the settings most deployments need to understand; this isn't an exhaustive API reference.
 
 ### Origin settings
 
@@ -270,13 +287,13 @@ Front Door supports **four** routing methods, documented in [Traffic routing met
 
 ### Rule sets (the rules engine)
 
-The [rules engine](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-rules-engine) lets you run **match conditions → actions** at the edge without touching your app. Conditions can inspect request path, headers, query strings, device type, geography, and [server variables](https://learn.microsoft.com/en-us/azure/frontdoor/rule-set-server-variables); actions can rewrite URLs, add/modify/remove headers, override caching or the origin group, redirect, and (in preview) **invoke an Edge Action**. Standard and Premium both support server variables and regular expressions here.
+The [rules engine](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-rules-engine) lets you run **match conditions → actions** at the edge without touching your app. Conditions can inspect request path, headers, query strings, device type, geography, and [server variables](https://learn.microsoft.com/en-us/azure/frontdoor/rule-set-server-variables); actions can rewrite URLs, add/modify/remove headers, override caching or the origin group, redirect, and **invoke an Edge Action**. Standard and Premium both support server variables and regular expressions here.
 
 ### Web Application Firewall (WAF)
 
 Front Door's [WAF](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/afds-overview) inspects traffic at the edge before it reaches your origin:
 
-- **Managed rule sets** *(Premium)*: Microsoft-maintained rules like the Default Rule Set (DRS) 2.2 — the latest version, baselined off OWASP CRS 3.3.4 — and the Bot Manager rule set, protecting against OWASP-class threats and malicious bots.
+- **Managed rule sets** *(Premium)*: Microsoft-maintained rules such as the Default Rule Set and Bot Manager. The CLI example selects DRS 2.2 explicitly; inspect available versions and tune an upgrade before changing a production policy.
 - **Custom rules** *(Standard + Premium)*: your own IP allow/block lists, geo-filters, rate limits, and header/query matches. Custom rules evaluate before managed rules.
 - **Modes**: **Detection** logs matches without blocking (use it to tune); **Prevention** actively blocks. Start in Detection, then switch to Prevention once you've confirmed no false positives. See [policy settings](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-policy-settings). For a deeper WAF walkthrough, see my [Application Gateway WAF post](/posts/2026-05-14-azure-application-gateway-waf/). Many of the same concepts apply.
 
@@ -284,9 +301,19 @@ Front Door's [WAF](https://learn.microsoft.com/en-us/azure/web-application-firew
 
 Bring your own domain and secure it with either a **free Front Door–managed certificate** (auto-rotating) or a **bring-your-own certificate** stored in Azure Key Vault. Domain ownership is proven with a DNS TXT record (or prevalidated for Azure PaaS domains), per [Configure HTTPS on a custom domain](https://learn.microsoft.com/en-us/azure/frontdoor/standard-premium/how-to-configure-https-custom-domain).
 
-## New: Front Door Edge Actions (Preview)
+### Client authentication at the edge
 
-[Edge Actions](https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions) is a newer capability (currently in **preview**) that lets you run **custom JavaScript logic directly at Front Door's global edge PoPs**, against the request or response, with single-digit-millisecond execution. If the rules engine is "match a condition, take a predefined action," Edge Actions is "run my own code."
+**[Mutual TLS](https://learn.microsoft.com/azure/frontdoor/mutual-tls) is generally available on Premium.** Configure trusted root CAs and the intended validation mode; requiring a certificate without validating it isn't equivalent to full certificate validation. mTLS endpoints can't mix enabled and disabled domains, and caching isn't supported on their routes. Plan a new endpoint/domain rollout to avoid interrupting an existing one.
+
+**[JWT authentication policies](https://learn.microsoft.com/azure/frontdoor/authentication-policy) are in public preview on Premium.** They validate Microsoft Entra ID token signatures, expiry, issuer, and audience at profile, domain, or route scope (route takes precedence). **Log** evaluates without blocking; **Block** rejects invalid/missing tokens with 401. Microsoft doesn't recommend this preview for production. Neither feature removes the need to [protect the origin against direct access](https://learn.microsoft.com/azure/frontdoor/origin-security).
+
+Client authentication and **origin authentication** are separate. If managed identity uses the `Authorization` header for the origin, the JWT policy can use `Proxy-Authorization` for the client's token to avoid a collision.
+
+## Front Door Edge Actions
+
+[Edge Actions](https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions) runs **custom JavaScript at Front Door's edge**. The current guide describes both client-request and client-response invocation points. If the rules engine is "match a condition, take a predefined action," Edge Actions is "run my own code."
+
+> **Known issue, checked November 30, 2026:** Client-response invocations are temporarily unavailable, including for existing actions. Microsoft's target fix date is **December 11, 2026**, not a guarantee of restored availability. Verify the [live notice](https://learn.microsoft.com/azure/frontdoor/edge-actions#high-level-flow-with-edge-actions) before relying on response processing.
 
 <figure>
   <a href="https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions">
@@ -301,12 +328,12 @@ When you attach an Edge Action to a route (via the rules engine's **Invoke Edge 
 
 <figure>
   <a href="https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions">
-    <img src="https://learn.microsoft.com/en-us/azure/frontdoor/media/edge-actions/request-flow.png" alt="High-level request and response flow through Azure Front Door with an Edge Action attached to the route">
+    <img src="https://learn.microsoft.com/en-us/azure/frontdoor/media/edge-actions/client-request-response-flow.png" alt="Azure Front Door flow showing client-request and client-response Edge Action invocation points">
   </a>
-  <figcaption>Request flow with an Edge Action attached: WAF → rules engine → Edge Action → origin. Source: Microsoft Learn</figcaption>
+  <figcaption>Documented request and response invocation points. Response execution is affected by the temporary issue noted above. Source: Microsoft Learn</figcaption>
 </figure>
 
-During preview, Edge Actions support **client request invocations** for these scenarios:
+Documented scenarios include:
 
 - A/B experimentation
 - Request and response header manipulation
@@ -316,11 +343,13 @@ During preview, Edge Actions support **client request invocations** for these sc
 - URL redirect
 - JWT token validation
 
-Preview limits are worth knowing up front: **JavaScript only**, **16 KB** code size, up to **3 versions** per action, a **10 ms** execution ceiling (the service terminates and forwards the request unmodified if you exceed it), and **100** Edge Action resources per subscription. Sample code lives in the [Azure/EdgeActionsSamples](https://github.com/Azure/EdgeActionsSamples) repo, and you can author with the portal or a VS Code extension. During preview, use the [Edge Actions preview portal link](https://aka.ms/edgeaction/publicpreview) for all operations.
+Current limits are **JavaScript only**, **16 KB** code size, **3 versions** per action, **10 ms** execution, and **100 resources** per subscription. If execution times out, Front Door **continues without Edge Action processing**. Don't make this timeout-sensitive code your only authentication or authorization boundary.
+
+In the normal Azure portal, open the Front Door profile's **Settings > Edge actions**, create the action, deploy code, set a default version, then **associate it with a route** and select the invocation point. Creation alone doesn't execute it. Use [Microsoft's configuration steps and samples](https://learn.microsoft.com/azure/frontdoor/edge-actions) rather than the old special preview-portal link.
 
 ### Why use it
 
-- **Latency**: logic runs at the edge, microseconds from the user, instead of after a round trip to your origin.
+- **Latency**: edge-local logic avoids an extra application round trip to an origin.
 - **Origin offload**: reject bad requests, validate tokens, and answer redirects at the edge so your backend never sees them.
 - **Expressiveness**: real code (conditionals, string manipulation, JWT parsing) goes beyond what static rules-engine actions can express.
 - **Safe, fast iteration**: versioning plus **execution filters** let you canary a new version to header-tagged requests and switch the default with zero downtime.
@@ -328,7 +357,7 @@ Preview limits are worth knowing up front: **JavaScript only**, **16 KB** code s
 ### When it comes in handy
 
 - **A/B testing and canary releases**: route a slice of traffic to a variant based on a header or cookie, and shift the default version without redeploying anything.
-- **Edge authentication**: validate a JWT and reject unauthenticated requests before they touch your origin.
+- **Supplementary edge validation**: reject unwanted requests early, while preserving origin-side authorization and accounting for timeout behavior.
 - **Personalization and request shaping**: rewrite URLs or set headers based on the caller's country, device type, or the current time.
 - **Dynamic origin selection**: pick an origin at request time from the healthy set, based on your own logic.
 - **Security guards**: reject malformed or unwanted requests at the edge as a complement to the WAF.
@@ -350,7 +379,7 @@ Here's how it fits against the other Azure load-balancing options (see Microsoft
 
 | Scenario                                                               | Right tool                           | Why                                                   |
 | ---------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------- |
-| Global, internet-facing web app/API needing CDN, edge WAF, failover    | **Azure Front Door**                 | Global Layer 7, anycast, caching, edge WAF            |
+| Global, internet-facing web app/API needing CDN, edge WAF, failover    | **Azure Front Door**                 | Global Layer 7, edge routing, caching, edge WAF       |
 | Internet-facing web app in a **single region** needing WAF/URL routing | **Application Gateway**              | Regional Layer 7, WAF, path-based routing             |
 | Global **+** deep per-region Layer 7 processing                        | **Front Door + Application Gateway** | Front Door for global routing; App Gateway per region |
 | **Non-HTTP** (TCP/UDP) traffic                                         | **Load Balancer**                    | Layer 4, any TCP/UDP protocol                         |
@@ -361,10 +390,10 @@ Here's how it fits against the other Azure load-balancing options (see Microsoft
 ## Key Takeaways
 
 - Azure Front Door is a **global Layer 7 CDN + load balancer + WAF** that terminates connections at Microsoft's edge and routes to the best origin.
-- **Premium** adds managed WAF rules, bot protection, and Private Link; **Standard** covers delivery, acceleration, and custom WAF rules. Don't build new workloads on *classic*.
+- **Premium** adds managed WAF rules, bot protection, Private Link, and GA mTLS. JWT authentication policies are a separate public preview. Don't build new workloads on *classic*.
 - Deployment is a predictable chain: **profile → endpoint → origin group → origins → route** (plus a WAF policy on Premium), and it's fully scriptable with `az afd`.
 - Every knob has a job: **priority/weight** shape routing, **health probes** decide origin health, **routes** control matching and caching, **rule sets** run edge logic, and the **WAF** guards the perimeter.
-- **Edge Actions (preview)** brings custom JavaScript to the edge for A/B testing, edge auth, personalization, and request shaping. Use it when the rules engine can't express your logic.
+- **Edge Actions** adds custom JavaScript for request shaping and other edge logic. Account for fail-open timeout behavior and the documented client-response outage before relying on it.
 
 ## Go Deeper
 
@@ -375,4 +404,6 @@ Here's how it fits against the other Azure load-balancing options (see Microsoft
 - [Health probes](https://learn.microsoft.com/en-us/azure/frontdoor/health-probes)
 - [Rules engine](https://learn.microsoft.com/en-us/azure/frontdoor/front-door-rules-engine)
 - [WAF on Azure Front Door](https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/afds-overview)
-- [Edge Actions (preview)](https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions)
+- [Mutual TLS on Premium](https://learn.microsoft.com/azure/frontdoor/mutual-tls)
+- [JWT authentication policy (preview)](https://learn.microsoft.com/azure/frontdoor/authentication-policy)
+- [Edge Actions and current limitations](https://learn.microsoft.com/en-us/azure/frontdoor/edge-actions)

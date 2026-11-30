@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure Monitoring & Incident Response"
 date: 2026-03-18
+updated: 2026-11-30
 tags: [posts, Azure, Monitoring, Log Analytics, Sentinel, Fundamentals]
 excerpt: "Logs, metrics, traces, diagnostic settings, Log Analytics, alerting, SIEM basics, and shared incident response responsibilities in Azure."
 hidden: true
@@ -206,6 +207,8 @@ Alerts automatically notify teams when conditions are met, enabling faster incid
 ## SIEM Basics: Microsoft Sentinel
 
 A SIEM collects security logs from multiple sources, correlates events, and detects threats.
+
+**Portal transition:** Microsoft Sentinel is generally available in the **Microsoft Defender portal**, including for customers without Defender XDR or an E5 license. After **March 31, 2027**, Sentinel will no longer be supported in the Azure portal. Plan the [move to Defender](https://learn.microsoft.com/azure/sentinel/move-to-defender) and update analyst runbooks, links, and training; this is a portal transition, not the retirement of Sentinel. See Microsoft's [current retirement timeline](https://learn.microsoft.com/azure/sentinel/overview#microsoft-sentinel-in-the-azure-portal-retirement-timeline).
 
 ### What Sentinel Does
 

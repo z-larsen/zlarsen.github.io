@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Cost-Optimizing Azure Storage: Reservations, Tiers, and the Charges That Add Up"
 date: 2026-07-14
+updated: 2026-11-30
 tags: [posts, azure, storage, blob, finops, cost-management, optimization, reservations, lifecycle]
 category: FinOps
 excerpt: "Storage looks cheap per gigabyte, which is exactly why it quietly becomes one of your biggest bills. A deep dive on access tiers, lifecycle management, the reserved-capacity break-even math from TB to PB, and every little charge — transactions, retrieval, geo-replication, early-deletion — that never shows up in a per-GB estimate."
@@ -14,7 +15,7 @@ This is a deep dive in the [Azure Cost Optimization Playbook](/posts/2026-07-14-
 
 Storage is deceptive. The per-gigabyte price looks trivial — fractions of a cent — so nobody worries about it early. Then the data estate grows from terabytes toward petabytes, and suddenly storage is one of the largest lines on the invoice, made up of a hundred tiny charges nobody was watching. This post is about seeing all of them, and turning the big dials (tiers, lifecycle, reservations) before they turn into a problem.
 
-> **Current as of July 2026.** All dollar figures below come straight from Microsoft's Azure Storage documentation, which uses *sample* prices to illustrate the mechanics. They are not current prices — they're here to show *how the math works*. Always confirm real rates in the [Block blob pricing](https://azure.microsoft.com/pricing/details/storage/blobs/) page and the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/).
+> **Revised November 30, 2026.** Dollar figures below are Microsoft's *illustrative sample prices*, not current quotes. The reservation comparison has been corrected against the current documentation. Confirm actual rates on the [Block blob pricing](https://azure.microsoft.com/pricing/details/storage/blobs/) page and in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/).
 
 ---
 
@@ -38,12 +39,14 @@ On top of these, several features add their own charges: **versioning, soft dele
 
 ## Access tiers: match the tier to the access pattern
 
-There are four [access tiers](https://learn.microsoft.com/azure/storage/blobs/access-tiers-overview), and choosing correctly is the highest-leverage decision in storage cost:
+The four traditional [access tiers](https://learn.microsoft.com/azure/storage/blobs/access-tiers-overview) make the main capacity-versus-access trade-off:
 
 - **Hot** — highest capacity cost, lowest access cost. Active data you read and write often.
 - **Cool** — lower capacity, higher access. Infrequently accessed data; **30-day** minimum retention.
 - **Cold** — lower still; **90-day** minimum retention. Rarely accessed but still needs to be online.
 - **Archive** — lowest capacity cost by far, highest retrieval cost and latency; **offline**, with a **180-day** minimum. Rehydration can take up to 15 hours.
+
+The current overview also includes **Smart tier** for automatic online placement and **Turbo tier (preview)** for SSD-backed performance within a general-purpose account. Turbo requires preview eligibility; don't assume its availability or economics match a generally available access tier.
 
 To make the trade-offs concrete, here's Microsoft's own [sample comparison](https://learn.microsoft.com/azure/storage/blobs/archive-cost-estimation) of storing and occasionally reading ~10 TB across tiers (sample pricing — illustrative only):
 
@@ -61,7 +64,7 @@ Look at what happens. On *storage alone*, archive is 6x cheaper than cool. But o
 
 This is the section the user who asked for this post really wanted, so let's be thorough. These are the charges that never appear in a napkin "GB times price" estimate:
 
-- **Transactions.** Every operation — read, write, list, even metadata — is billed per 10,000, and the per-op rate rises as tiers cool. A workload that lists a container constantly, or writes millions of tiny objects, can rack up more in transactions than in capacity. This is why **object size matters**: cooler tiers have a minimum billable object size (around 125 KiB), so [storing many sub-125 KiB objects in a cool tier can cost more than keeping them hot](https://learn.microsoft.com/azure/storage/blobs/access-tiers-overview).
+- **Transactions.** Operation counts can matter more than capacity when you store millions of small objects. Model actual object sizes, writes, reads, and retrieval charges for your account rather than extrapolating from a per-GB rate. Microsoft's [tiering best practices](https://learn.microsoft.com/azure/storage/blobs/access-tiers-best-practices) explain when packing small files helps.
 - **Early-deletion penalties.** Delete or move a blob before its tier's minimum retention and you pay a prorated penalty. Microsoft's example: move a blob to archive, then delete it after 45 days, and you're charged for the remaining **135 days** (180 − 45) as if it had stayed. Lifecycle rules that transition data too aggressively can *generate* these fees — a policy meant to save money that quietly costs it.
 - **Rehydration.** Reading anything out of archive means [rehydrating](https://learn.microsoft.com/azure/storage/blobs/archive-rehydrate-overview) it first — a per-GB retrieval charge *plus* read-operation charges, at standard or (pricier) high priority. Budget for it before you archive anything you might actually need back.
 - **The tier-change write.** Uploading a blob and *then* changing its tier means you pay the write cost twice — once to the initial tier, once to the new one. [Upload directly to the right tier](https://learn.microsoft.com/azure/storage/blobs/access-tiers-best-practices) instead of fixing it afterward.
@@ -78,7 +81,16 @@ You can't manually manage tiers across billions of objects, and you shouldn't tr
 
 **[Lifecycle management](https://learn.microsoft.com/azure/storage/blobs/lifecycle-management-overview)** lets you write rule-based policies that transition or delete blobs by age, last-access time, or name prefix / index tag. The classic pattern: move to cool after 15–30 days, to archive after 90–180, delete after your retention window. Rules can target the whole account, specific containers, or a subset of blobs. This is the workhorse of storage cost optimization — set it once and it saves money continuously. Just mind the early-deletion minimums so the policy doesn't transition data faster than the penalties allow.
 
-**[Smart tiering](https://learn.microsoft.com/azure/storage/blobs/access-tiers-smart)** is the Microsoft-managed alternative for when you *don't know* your access patterns. It automatically moves objects between hot, cool, and cold based on observed access, and — this is the key benefit — it charges **no early-deletion, rehydration, or tier-transition fees** for smart-tiered objects. You pay capacity at the resident tier, standard hot-tier transaction rates, and a small monitoring fee per 10,000 objects over 125 KiB. When access is unpredictable and you'd rather not hand-tune rules (or risk the transition penalties), smart tiering is often the cheaper *and* simpler choice.
+**[Smart tier](https://learn.microsoft.com/azure/storage/blobs/access-tiers-smart)** is generally available for **block blobs in standard GPv2 accounts using ZRS, GZRS, or RA-GZRS**. Inactive eligible objects move from hot to cool after 30 days and to cold after 90 days; a Get Blob or Put Blob access returns them to hot. Property, metadata, and tag reads don't reset that timer. Archive isn't part of smart tier.
+
+<figure>
+  <a href="https://learn.microsoft.com/azure/storage/blobs/access-tiers-smart">
+    <img src="https://learn.microsoft.com/en-us/azure/storage/blobs/media/access-tiers-smart/smart-tier-flow.png" alt="Smart tier moves inactive blobs from hot to cool after 30 days and cold after 90 days; accessing them returns them to hot" loading="lazy">
+  </a>
+  <figcaption>Smart tier's online-only transition cycle. Source: Microsoft Learn.</figcaption>
+</figure>
+
+Smart tier charges the underlying capacity rates, hot-tier access-operation rates, and a monitoring fee for objects **over 128 KiB**. Smaller objects stay hot. There are no early-deletion, retrieval, or **internal** tier-transition fees, but moving a blob **out** of smart tier incurs a cool write operation. Enable it as the account default: blobs with an explicit tier don't automatically join, and explicitly tiered objects can't be moved back to smart tier. Check these constraints before changing an existing account.
 
 For petabyte-scale estates spanning many accounts, [Storage Actions](https://learn.microsoft.com/azure/storage/blobs/blob-cost-optimization-services) extends this kind of rule-based operation across accounts at once.
 
@@ -88,7 +100,7 @@ For petabyte-scale estates spanning many accounts, [Storage Actions](https://lea
 
 Once you can model your baseline capacity, stop paying pay-as-you-go for it. [Azure Storage reserved capacity](https://learn.microsoft.com/azure/storage/blobs/storage-blob-reserved-capacity) gives a discount on block blob and ADLS Gen2 capacity in standard accounts when you commit for **one or three years**. The mechanics for the TB-to-PB range:
 
-- **You reserve in fixed increments of 100 TB and 1 PB.** This is why reservations are a scale play — they start making sense once your steady-state capacity is comfortably into the hundreds of terabytes.
+- **You reserve in fixed increments of 100 TiB and 1 PiB.** This makes reservations a scale play; confirm the units when estimating your baseline.
 - **It covers hot, cool, and archive** tiers, and the discount depends on term, capacity, tier, and redundancy.
 - **It's a pure billing discount** — it changes nothing about how your storage behaves, and it doesn't cover transactions, retrieval, or transfer. Those little charges stay pay-as-you-go, which is all the more reason to control them separately.
 
@@ -96,11 +108,11 @@ Here's Microsoft's [sample comparison](https://learn.microsoft.com/azure/storage
 
 | 100 TB, monthly | Hot | Cool | Archive |
 | --- | --- | --- | --- |
-| Pay-as-you-go | $2,130 | $963 | $205 |
+| Pay-as-you-go | $2,130 | $1,178 | $205 |
 | One-year reserved | $1,747 | $966 | $183 |
 | Three-year reserved | $1,406 | $872 | $168 |
 
-Two things jump out. On hot, three-year reserved saves roughly a third — meaningful money at scale. But look at cool: the one-year reserved price ($966) is *higher* than pay-as-you-go ($963) in this sample. **Reservations don't automatically save money on every tier** — you have to run the numbers for *your* tier and redundancy.
+In this corrected sample, one-year cool reserved capacity is $966 versus $1,178 pay-as-you-go, not more expensive. Microsoft's worked break-even is roughly **82 TB** of the sample's 100-TB block. The discount still depends on utilization, tier, redundancy, region, and term; a partially unused reservation can waste money even when its full-block rate is lower.
 
 The way to run them, from the docs: **divide the reserved-capacity cost by the pay-as-you-go rate** to find the utilization point where the reservation breaks even. If you'll reliably store more than that threshold for the whole term, reserve it. If your footprint is still growing unpredictably, Microsoft's own advice is to [start pay-as-you-go, watch the capacity metrics, and reserve later](https://learn.microsoft.com/azure/well-architected/service-guides/azure-blob-storage) once the baseline is proven. Same discipline as the rest of this series: **right-size first, reserve second.**
 

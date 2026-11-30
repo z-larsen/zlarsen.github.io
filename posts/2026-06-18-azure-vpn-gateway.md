@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure VPN Gateway: Setup and Best Practices"
 date: 2026-06-18
+updated: 2026-11-30
 tags: [posts, azure, networking, vpn-gateway, hybrid-connectivity, ipsec]
 category: Networking
 excerpt: "VPN Gateway is how you connect on-premises networks and remote users to Azure over encrypted IPsec tunnels. This post covers the connection types, SKUs, and components, walks through a site-to-site setup, and lays out the best practices that keep the tunnel up."
@@ -43,10 +44,12 @@ Point-to-site supports three tunnel protocols and three authentication methods:
 
 |                      | Options                                                |
 | -------------------- | ------------------------------------------------------ |
-| **Tunnel protocols** | OpenVPN (TLS), SSTP (TLS, Windows only), IKEv2 (IPsec) |
+| **Tunnel protocols** | OpenVPN (TLS), IKEv2 (IPsec); SSTP is retiring |
 | **Authentication**   | Certificate, Microsoft Entra ID, RADIUS                |
 
 OpenVPN and SSTP ride over TCP 443, so they sail through most firewalls. IKEv2 uses UDP 500/4500 and IP protocol 50, which restrictive firewalls sometimes block.
+
+**SSTP retirement:** Enabling SSTP is no longer supported as of **August 31, 2026**. Existing SSTP connections stop working after **March 31, 2027**. Migrate to IKEv2 or OpenVPN and redistribute client profiles. IKEv2 can be added alongside SSTP for a staged migration; OpenVPN and SSTP can't coexist on one gateway. The Basic gateway SKU has supported IKEv2 since November 2025, so it isn't SSTP-only. See Microsoft's [SSTP migration guide](https://learn.microsoft.com/azure/vpn-gateway/ikev2-openvpn-from-sstp).
 
 ### VNet-to-VNet
 
@@ -78,11 +81,11 @@ Before you pick a SKU, decide on the VPN type. There are two, and the choice is 
 
 ## Choosing a SKU
 
-VPN Gateway SKUs differ in throughput, the number of tunnels they support, and which features they enable. The current generation is the **AZ SKU family** (VpnGw1AZ through VpnGw5AZ), which supports [availability zones](https://learn.microsoft.com/en-us/azure/vpn-gateway/about-zone-redundant-vnet-gateways) for zone-redundant deployments. **Deploy an AZ SKU** — the non-zonal VpnGw1–VpnGw5 SKUs can no longer be created for new gateways (as of November 1, 2025) and [reached end-of-life on September 30, 2026](https://learn.microsoft.com/en-us/azure/vpn-gateway/gateway-sku-consolidation). Microsoft is automatically migrating any remaining non-AZ gateways to their AZ equivalent (a seamless process with no expected downtime), but all new deployments should target the AZ family directly.
+VPN Gateway SKUs differ in throughput, tunnel counts, and features. For production, choose the **AZ family** (VpnGw1AZ through VpnGw5AZ), which supports [zone redundancy](https://learn.microsoft.com/en-us/azure/vpn-gateway/about-zone-redundant-vnet-gateways) in eligible regions. New non-AZ VpnGw1–5 gateways have been unavailable since November 1, 2025. Microsoft's [consolidation guide](https://learn.microsoft.com/en-us/azure/vpn-gateway/gateway-sku-consolidation) schedules deprecation after September 2026 but says existing gateways remain supported until migrated; verify your gateway rather than assuming a fleet-wide migration has finished.
 
 | SKU            | Aggregate throughput benchmark | Max S2S/VNet tunnels | Max P2S connections (IKEv2/OpenVPN) | Zone-redundant |
 | -------------- | ------------------------------ | -------------------- | ----------------------------------- | -------------- |
-| **Basic**      | 100 Mbps                       | 10                   | 128 (SSTP only)                     | No             |
+| **Basic**      | 100 Mbps                       | 10                   | IKEv2 supported; no OpenVPN         | No             |
 | **VpnGw1AZ**   | 650 Mbps                       | 30                   | 250                                 | Yes            |
 | **VpnGw2AZ**   | 1.25 Gbps                      | 30                   | 500                                 | Yes            |
 | **VpnGw3AZ**   | 2.5 Gbps                       | 30                   | 1,000                               | Yes            |
@@ -91,9 +94,10 @@ VPN Gateway SKUs differ in throughput, the number of tunnels they support, and w
 
 A few things to know:
 
-- **The Basic SKU is for dev/test only.** It doesn't support active-active, BGP, or zone redundancy, only supports SSTP for point-to-site, and it can't be resized to a production SKU without a rebuild.
-- **AZ SKUs are the only SKUs to deploy now.** Zone redundancy means the gateway survives a datacenter failure within a region. The non-zonal VpnGw1–5 SKUs can no longer be created for new gateways and reached retirement on September 30, 2026; Microsoft automatically migrates any remaining non-AZ gateways to the AZ equivalent, so new deployments use the AZ family exclusively.
-- **The old Standard and High Performance legacy SKUs were retired on June 30, 2026.** If you're still on one, migrate now. The Basic public IP migration tool maps Standard to VpnGw1AZ and High Performance to VpnGw2AZ automatically as part of moving the gateway's Basic public IP to a Standard public IP.
+- **Basic isn't retiring with the non-AZ VpnGw1–5 family.** It has limited features, including no active-active, BGP, zone redundancy, or OpenVPN. Use IKEv2 for Basic P2S connections and an AZ SKU for resilient production deployments. Moving from Basic to the VpnGw family requires a rebuild.
+- **Use AZ SKUs for production.** Zone redundancy applies in regions with availability-zone support; AZ SKUs can also be deployed regionally elsewhere. Remaining non-AZ VpnGw1–5 gateways can reject configuration changes until migrated. Check the actual SKU and follow the [SKU consolidation and upgrade guidance](https://learn.microsoft.com/azure/vpn-gateway/gateway-sku-consolidation), rather than assuming automatic migration has finished.
+- **Legacy Standard/High Performance SKUs have a separate migration path.** Follow the [legacy SKU guidance](https://learn.microsoft.com/azure/vpn-gateway/vpn-gateway-about-skus-legacy), including the public IP migration requirements. The Basic gateway SKU itself isn't retiring; don't apply a legacy VpnGw migration command to it blindly.
+- **Generation 1 isn't retiring.** Gateways already using Standard public IPs are scheduled for a service-managed Generation 2 upgrade around the end of March 2027; no separate generation migration is required.
 - **Throughput figures are an aggregate benchmark, not a guarantee.** They're measured between VNets in the same region under ideal conditions, not a guaranteed cross-internet rate. Real throughput depends on your on-premises device, the encryption algorithm, and internet quality. GCMAES256 gives the best performance.
 
 For exact pricing, see the [VPN Gateway pricing page](https://azure.microsoft.com/pricing/details/vpn-gateway/) — you pay an hourly rate for the gateway plus egress data transfer.
@@ -104,11 +108,11 @@ A VPN gateway is always two instances. The question is whether the second one ca
 
 In **active-standby** mode (the default), only one instance handles connections. If it goes down for maintenance or fails, the standby takes over, but that failover causes a brief interruption for site-to-site and VNet-to-VNet, and **disconnects all point-to-site clients**, who then have to reconnect.
 
-In **active-active** mode, both instances are live. Each gets its own public IP and establishes its own tunnel to your on-premises device, so you have two tunnels for the same connection at all times. You lose nothing during a single-instance failure, and you get higher aggregate throughput as a bonus.
+In **active-active** mode, both instances are live. Each gets its own public IP and establishes its own tunnel to your on-premises device. If one instance fails, its tunnel drops while the other can continue carrying traffic. Configure and test both tunnels; active-active isn't a guarantee that every connection survives maintenance without interruption.
 
 <figure>
   <img src="https://learn.microsoft.com/en-us/azure/vpn-gateway/media/vpn-gateway-highlyavailable/active-active.png" alt="Diagram of an active-active VPN gateway with two instances, each with its own public IP, building two tunnels to one on-premises VPN device">
-  <figcaption>In active-active mode, both gateway instances build tunnels to your on-premises device, eliminating the failover gap. Source: Microsoft Learn</figcaption>
+  <figcaption>In active-active mode, both instances build tunnels to the on-premises device, providing a surviving path when one instance is unavailable. Source: Microsoft Learn</figcaption>
 </figure>
 
 **Enable active-active for any production gateway.** The only caveat is that your on-premises VPN device must be configured to accept two tunnels (one per gateway public IP). If your device doesn't support it, check with the vendor before assuming you can't.
@@ -175,8 +179,8 @@ For BGP, forced tunneling, certificate-based S2S, or point-to-site setup, the tu
 These are the choices that separate a tunnel that quietly works from one you're constantly babysitting.
 
 - **Use a route-based VPN type.** It unlocks multiple connections, point-to-site, active-active, and IKEv2. Only fall back to policy-based for legacy devices that genuinely require it.
-- **Deploy an AZ SKU with zone redundancy.** Production gateways should survive a zonal failure, and the AZ family is now the only one you can deploy for new gateways — the non-zonal VpnGw1–5 SKUs retire on September 30, 2026, and the legacy Standard/High Performance SKUs were retired on June 30, 2026.
-- **Enable active-active mode.** It removes the failover gap, keeps point-to-site clients connected during maintenance, and raises throughput. Make sure your on-premises device can terminate two tunnels.
+- **Deploy an AZ SKU with zone redundancy where supported.** Verify remaining non-AZ VpnGw1–5 gateways and complete the appropriate SKU/public IP migration using the current guidance.
+- **Enable and test active-active mode.** It gives site-to-site traffic a second tunnel during instance failure or maintenance. Make sure your on-premises device terminates and routes over both tunnels.
 - **Use Standard, zone-redundant public IPs.** Basic public IPs are being retired; Standard zone-redundant IPs are the supported, resilient choice and a prerequisite for the AZ SKUs.
 - **Right-size the gateway subnet at `/26` (recommended), `/27` minimum.** It costs you nothing extra and saves a painful renumbering exercise when you later add BGP or ExpressRoute coexistence.
 - **Use BGP for multi-connection and failover designs.** Dynamic routing automatically learns and withdraws routes, which is far cleaner than maintaining static address lists across many sites, and it's required for some highly available topologies.

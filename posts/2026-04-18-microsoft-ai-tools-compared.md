@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Microsoft AI Tools Compared: M365 Copilot vs Copilot Studio vs Microsoft Foundry"
 date: 2026-04-18
+updated: 2026-11-30
 tags: [posts, azure, ai, copilot, architecture, microsoft-365]
 category: AI
 excerpt: "Microsoft now has three distinct AI platforms and knowing which one to reach for can save you weeks of wasted effort. This guide breaks down Microsoft 365 Copilot, Copilot Studio, and Microsoft Foundry: what they are, how they work, and when to use each."
@@ -12,7 +13,7 @@ excerpt: "Microsoft now has three distinct AI platforms and knowing which one to
 
 Microsoft's AI ecosystem has matured rapidly and it can be genuinely confusing to map the right tool to the right problem. Three platforms come up constantly in enterprise conversations: **Microsoft 365 Copilot**, **Microsoft Copilot Studio**, and **Microsoft Foundry** (formerly Azure AI Foundry / Azure AI Studio). They sound similar and overlap in places, but they serve fundamentally different audiences and use cases.
 
-This post cuts through the marketing and gives you a practical, accurate picture of each, grounded in the latest Microsoft documentation as of April 2026.
+This post compares the three platforms using Microsoft's documentation, with licensing and Foundry capabilities reviewed on November 30, 2026. Individual features can have different preview status, regional availability, and licensing requirements.
 
 ---
 
@@ -22,7 +23,7 @@ This post cuts through the marketing and gives you a practical, accurate picture
 | ---------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | **Microsoft 365 Copilot**    | End users + IT admins                   | AI assistant embedded in M365 apps (Teams, Word, Outlook, etc.) grounded in your org's data       |
 | **Microsoft Copilot Studio** | Business analysts + low-code developers | Graphical tool for building custom agents and chatbots, no deep coding required                   |
-| **Microsoft Foundry**        | Pro developers + ML engineers           | Full Azure platform for building, fine-tuning, and deploying production AI applications with code |
+| **Microsoft Foundry**        | AI builders, developers + ML engineers | Azure platform for prompt agents, hosted code, models, evaluation, and enterprise controls |
 
 ---
 
@@ -43,11 +44,9 @@ Under the hood, Copilot combines large language models (LLMs) with **Microsoft G
 
 ### Licensing
 
-Microsoft 365 Copilot requires:
-- An M365 E3 or E5 (or Business Premium/Business Standard) base license
-- The **Microsoft 365 Copilot add-on** license (~$30/user/month as of early 2026)
+The paid Microsoft 365 Copilot experience requires a **qualifying base subscription** and the appropriate **Copilot license**. Eligible commercial, business, education, and government offers differ; use Microsoft's current [licensing guidance](https://learn.microsoft.com/copilot/microsoft-365/microsoft-365-copilot-licensing) instead of assuming one base-plan list or price applies to every customer.
 
-There is also a free **Copilot Chat** (formerly Copilot for Microsoft 365 Chat) tier that uses the web and allows users to provide organizational data without the paid add-on, but it lacks the deep Microsoft Graph grounding.
+**Copilot Chat** is also available to eligible work accounts without the paid Microsoft 365 Copilot add-on. Don't confuse web-grounded chat and user-provided files with the paid work-grounded experience across Microsoft Graph. Agent usage can incur separate charges; verify included capabilities for the user's license and scenario.
 
 ### When to Use It
 
@@ -96,9 +95,9 @@ Copilot Studio supports two distinct paths:
 
 ### Licensing
 
-Copilot Studio is licensed through the **Power Platform**. Options include:
-- Per-agent or per-message capacity packs
-- Included capacity in certain M365 and Dynamics 365 plans
+Copilot Studio usage is measured in **Copilot Credits**, not a flat per-message allowance. Microsoft changed the common currency from messages on September 1, 2025. Purchase options include pay-as-you-go through Azure, prepaid credit packs, and a prepurchase plan. A response or action can consume different credits depending on what it does; one message isn't necessarily one credit.
+
+Certain authenticated agent usage is included for Microsoft 365 Copilot license holders, but that doesn't make all standalone agents or channels free. Distinguish maker access from runtime consumption and use the [Copilot Studio licensing guide](https://learn.microsoft.com/microsoft-copilot-studio/billing-licensing) and estimator for the actual scenario.
 
 ### When to Use It
 
@@ -121,17 +120,18 @@ Use Copilot Studio when:
 
 ### What It Is
 
-Microsoft Foundry (rebranded from Azure AI Foundry / Azure AI Studio in early 2026) is Microsoft's **unified Azure platform for enterprise AI development**. It is the full-stack developer and data scientist platform, not a low-code tool, not an end-user product.
+Microsoft Foundry (formerly Azure AI Foundry / Azure AI Studio) is Microsoft's **unified Azure platform for enterprise AI development**. Developers can use code for full control, but Foundry also supports declarative agent creation in the portal; coding isn't mandatory for every workflow.
 
-Foundry consolidates what were previously separate services (Azure OpenAI Service, Azure AI Services, Azure Machine Learning, the old Azure AI Studio) into a single platform with a unified resource model, a single project endpoint, and a unified SDK (`azure-ai-projects` 2.x).
+Foundry unifies agents, models, and tools under a resource with projects, shared identity, networking, and policy. The project client (`azure-ai-projects` 2.x) and model APIs serve different roles; this isn't a claim that every Azure Machine Learning resource or legacy endpoint automatically becomes a Foundry project.
 
 ### Key Capabilities
 
 - **Model catalog and deployment** — Access 10,000+ models (with roughly 50 new models added each month) from Microsoft, OpenAI (GPT-5 family), Anthropic, DeepSeek, Meta Llama, Mistral, Cohere, and others. Deploy with provisioned throughput or pay-as-you-go.
-- **Agent development with code** — Build agents using the Responses API (Agents v2), with Python, C#, JavaScript, and Java SDKs. Full multi-agent orchestration and complex workflow execution.
-- **Tool catalog** — Connect to 1,000+ connectors (SaaS, data, and line-of-business integrations) plus MCP (Model Context Protocol) and A2A (Agent-to-Agent) tools through the Foundry Tools Catalog.
+- **Prompt agents** — Configure a model, instructions, and tools declaratively in the portal or SDK. Voice-based prompt agents add managed spoken interactions through Voice Live.
+- **Hosted agents** — Bring your own code or agent framework in a container, with managed hosting, identity, scaling, and observability.
+- **Tools and knowledge** — Extend agents with retrieval, tools, and memory through a Foundry Toolbox. Check each integration's access requirements and availability.
 - **Fine-tuning** — Customize foundation models on your own data for domain-specific tasks.
-- **Evaluation and observability** — Built-in tracing, metrics, continuous evaluation, and real-time dashboards. Track model performance across deployments.
+- **Evaluation and observability** — Tracing, evaluations, and monitoring. Some capabilities, including dashboards, remain in preview; consult the [general availability overview](https://learn.microsoft.com/azure/foundry/concepts/general-availability).
 - **Foundry IQ** — Ground agent responses in enterprise or web content with citation-backed answers.
 - **Enterprise governance** — Unified RBAC, networking, Azure Policy integration, and AI gateway support across all AI resources.
 - **Publishing** — Publish agents to Microsoft 365, Teams, BizChat, or containerized deployments.
@@ -163,7 +163,7 @@ Use Microsoft Foundry when:
 | Question                           |     M365 Copilot      |          Copilot Studio           |       Microsoft Foundry       |
 | ---------------------------------- | :-------------------: | :-------------------------------: | :---------------------------: |
 | Who is the primary user?           |       End users       | Business analysts / low-code devs | Pro developers / ML engineers |
-| Requires coding?                   |          No           |           No (low-code)           |              Yes              |
+| Requires coding?                   |          No           |           No (low-code)           | No for prompt agents; yes for custom hosted code |
 | Grounded in Microsoft Graph?       |         ✅ Yes         |     Partial (via connectors)      |    Custom / bring your own    |
 | Custom model fine-tuning?          |         ❌ No          |               ❌ No                |             ✅ Yes             |
 | Customer-facing bot support?       |         ❌ No          |               ✅ Yes               |             ✅ Yes             |

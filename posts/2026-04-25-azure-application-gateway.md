@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure Application Gateway: When to Use It and How to Set It Up"
 date: 2026-04-25
+updated: 2026-11-30
 tags: [posts, azure, networking, application-gateway, waf, load-balancing]
 category: Networking
 excerpt: "Application Gateway is Azure's Layer 7 load balancer with built-in WAF, URL routing, and TLS termination. Learn when to choose it over Front Door, Load Balancer, or Traffic Manager, and follow a step-by-step setup guide sourced from Microsoft docs."
@@ -30,13 +31,13 @@ Here's what it gives you, per the [Azure Application Gateway features docs](http
 | **Web Application Firewall (WAF)** | Azure-managed Default Rule Set (DRS 2.2, based on OWASP CRS 3.3.4), bot protection via Microsoft Threat Intelligence, DDoS application-layer protection. |
 | **URL-Based Routing** | Route `/images/*` to one backend pool and `/video/*` to another based on path. |
 | **Multi-Site Hosting** | Host 100+ websites on a single gateway, each routing to its own backend pool by hostname or domain. |
-| **Autoscaling** | Standard_v2 scales with traffic automatically. No instance count to tune during provisioning. |
+| **Autoscaling** | Standard_v2 and WAF_v2 support autoscaling with a configured minimum and optional maximum instance count; fixed-capacity mode is also available. |
 | **Zone Redundancy** | Standard_v2 spans availability zones; no need to deploy separate gateways per zone. |
 | **Session Affinity** | Cookie-based sticky sessions keep a user on the same backend server. |
 | **HTTP Redirection** | Global or path-based HTTP-to-HTTPS redirection built in; no dedicated redirect pool needed. |
 | **Header & URL Rewriting** | Add, remove, or modify HTTP headers and URLs; supports conditional rewrites. |
 | **AKS Ingress (AGIC)** | Application Gateway Ingress Controller lets AKS use Application Gateway as the cluster ingress. |
-| **WebSocket / HTTP/2** | Native support for both protocols with no extra configuration. |
+| **WebSocket / HTTP/2** | WebSockets are supported natively; enable HTTP/2 for client-facing HTTP/2 connections. |
 | **Connection Draining** | Gracefully removes backend pool members during updates; in-flight requests finish before the node is pulled. |
 | **Private Link & Private-Only Deployment** | Expose the gateway to other VNets or subscriptions over Private Link, or deploy it with a private frontend IP only (no public IP). Both are now generally available. |
 
@@ -51,9 +52,9 @@ Azure's load balancing decision tree ([Load balancing options](https://learn.mic
 
 | Scenario | Right Tool | Why |
 |----------|-----------|-----|
-| Internal web app, no internet exposure | **Load Balancer** | Layer 4, low overhead, no HTTP awareness needed |
+| Internal web app needing WAF, host/path routing, or TLS termination | **Private Application Gateway** | Regional Layer 7 without a public frontend |
 | Internet-facing web app, single region, needs WAF or URL routing | **Application Gateway** | Layer 7, regional, WAF, path-based routing |
-| Internet-facing web app, multi-region, needs global failover and CDN | **Azure Front Door** | Global, CDN, anycast routing, WAF at the edge |
+| Internet-facing web app, multi-region, needs global failover and CDN | **Azure Front Door** | Global, CDN, edge routing, WAF at the edge |
 | Multi-region with WAF *and* per-request Layer 7 processing | **Front Door + Application Gateway** | Front Door for global routing; App Gateway for per-region deep inspection |
 | DNS-based global routing, no TLS termination needed | **Traffic Manager** | DNS load balancing only, no traffic proxying |
 | HTTP API gateway with rate limiting, auth, transformations | **API Management** | API-specific; not a general-purpose load balancer |
@@ -69,21 +70,25 @@ Azure's load balancing decision tree ([Load balancing options](https://learn.mic
 
 **Don't use Application Gateway when:**
 - You need global load balancing. Use Front Door instead (or Front Door in front of Application Gateway).
-- Your workload is TCP/UDP with no HTTP involvement. Use Load Balancer.
+- You need UDP or Layer 4 pass-through. Use Load Balancer. Application Gateway v2 also offers a [TCP/TLS proxy](https://learn.microsoft.com/azure/application-gateway/tcp-tls-proxy-overview), but it isn't UDP load balancing and WAF doesn't inspect TCP/TLS listeners.
 - You only need DNS-level routing without traffic proxying. Use Traffic Manager.
 
 ## SKU Comparison
 
 | | Standard_v2 | WAF_v2 | Basic (Preview) |
 |-|-------------|--------|-----------------|
-| Autoscaling | ✅ | ✅ | ✅ |
-| Zone redundancy | ✅ | ✅ | ❌ |
+| Configurable autoscaling | ✅ | ✅ | Limited automatic scaling, not v2 autoscale controls |
+| Zone redundancy | ✅ | ✅ | ✅ |
 | Web Application Firewall | ❌ | ✅ | ❌ |
-| Static VIP | ✅ | ✅ | ❌ |
+| Static VIP | ✅ | ✅ | ✅ |
 | AKS AGIC support | ✅ | ✅ | ❌ |
 | Use case | General web apps | Apps needing WAF | Dev/test, simple scenarios |
 
 For production internet-facing workloads, use **WAF_v2**. For internal apps that don't face the internet, **Standard_v2** is fine.
+
+The [v2 SKU comparison](https://learn.microsoft.com/azure/application-gateway/overview-v2) documents Basic's preview limits. **Application Gateway v1 retired on April 28, 2026** and no longer has support or SLA coverage. Remaining v1 gateways need [migration to v2](https://learn.microsoft.com/azure/application-gateway/migrate-v1-v2); don't treat a still-running v1 resource as a supported deployment.
+
+**New deployment option:** [Accelerated (preview)](https://learn.microsoft.com/azure/application-gateway/deployment-tier#accelerated-preview) offers faster creation, sub-minute scale-out, and longer connection draining. It is a deployment tier, not another WAF SKU. Check regional availability and preview feature restrictions before selecting it.
 
 ## Setup Guide
 
@@ -189,6 +194,8 @@ In this example, two VMs serve as the backend. You'll create them, install IIS t
 3. Accept Disks defaults, select **Next: Networking**
 4. On **Networking**: set Virtual network to `myVNet`, Subnet to `myBackendSubnet`, Public IP to **None**
 
+   > New VNets use private subnets by default with current APIs. Configure an explicit backend egress path, such as NAT Gateway, for VM activation, updates, and extension dependencies. Application Gateway's frontend IP doesn't provide outbound connectivity for its backend VMs. See [default outbound access](https://learn.microsoft.com/azure/virtual-network/ip-services/default-outbound-access).
+
    > Application Gateway can communicate with instances outside its VNet, but you need IP connectivity. Placing backends in the same VNet is simplest.
 
 5. Select **Next: Monitoring**, set **Boot diagnostics** to **Disable**, then **Review + create > Create**
@@ -254,9 +261,9 @@ If you're moving workloads off a Citrix ADC or NetScaler appliance, Application 
 
 **Source IP visibility**: NetScaler can preserve the original client IP at Layer 4. Application Gateway, as a terminating proxy, replaces it. The original IP is forwarded in the `X-Forwarded-For` header, so your backend applications need to read that header instead of the TCP source. If your app or backend firewall relies on source IP matching, plan for this.
 
-**TLS policy and cipher suites**: NetScaler supports a broad range of cipher suite configurations including legacy suites for older clients. Application Gateway enforces a minimum TLS policy of TLS 1.0 by default but the recommended production setting is TLS 1.2+. If you're serving legacy clients that can only negotiate older ciphers, review the App Gateway [SSL policy options](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview) before cutting over.
+**TLS policy and cipher suites**: Application Gateway requires **TLS 1.2 or higher** for clients and backends; TLS 1.0/1.1 support ended August 31, 2025. Gateways created with API version `2023-02-01` or later default to `AppGwSslPolicy20220101`, which supports TLS 1.2/1.3. Older resources can retain legacy policy configuration, so inspect the actual policy rather than assuming a uniform default. Review Microsoft's [TLS policy guidance](https://learn.microsoft.com/en-us/azure/application-gateway/application-gateway-ssl-policy-overview) before migration.
 
-**Authentication offload**: This is the biggest gap. Citrix ADC supports nFactor authentication, SAML, LDAP, RADIUS, and client cert auth natively at the ADC level. Application Gateway does not offload authentication. If your NetScaler is handling SSO or protecting apps with AAA policies, you'll need to replace that capability with [Microsoft Entra ID Application Proxy](https://learn.microsoft.com/en-us/entra/identity/app-proxy/overview-what-is-app-proxy) (for internal apps) or integrate auth directly into the application. This is often the longest part of a NetScaler-to-Azure migration.
+**Authentication offload**: Application Gateway supports [mutual TLS client certificate authentication](https://learn.microsoft.com/azure/application-gateway/mutual-authentication-overview), but that isn't a replacement for NetScaler's nFactor, SAML, LDAP, or RADIUS sign-in flows. If your appliance handles SSO or AAA policies, evaluate [Microsoft Entra application proxy](https://learn.microsoft.com/en-us/entra/identity/app-proxy/overview-what-is-app-proxy) for internal applications or integrate sign-in into the application.
 
 **TCP/UDP load balancing**: NetScaler handles both HTTP and non-HTTP protocols on the same appliance. Application Gateway is primarily HTTP(S), but the v2 SKU now includes a generally available [Layer 4 (TCP/TLS) proxy](https://learn.microsoft.com/azure/application-gateway/tcp-tls-proxy-overview), so a single gateway can serve HTTP and non-HTTP workloads on the same resource (autoscaling up to 125 instances). Two caveats: it proxies TCP and TLS only, not UDP, and WAF does not inspect traffic on TCP/TLS listeners. For UDP workloads — or high-throughput pass-through — you'll still want Azure Load Balancer in parallel.
 

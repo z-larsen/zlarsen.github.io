@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure Application Gateway WAF: Configuring Web Application Firewall for External Traffic"
 date: 2026-05-14
+updated: 2026-11-30
 tags: [posts, azure, networking, waf, application-gateway, security]
 category: Security & Identity
 excerpt: "A deep dive into Azure Web Application Firewall on Application Gateway — what it replaces from the on-prem world, how to configure WAF policies with managed and custom rules, and how it protects external traffic entering your Azure environment."
@@ -37,7 +38,7 @@ If you're coming from an on-premises environment, you've probably been running o
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **F5 BIG-IP ASM**                      | Application security module — OWASP rules, bot detection, IP reputation, L7 DDoS, iRules for custom logic                            | Managed DRS/CRS rule sets + custom rules + Bot Manager. No equivalent to iRules scripting — use custom rules and rewrites instead.                                               |
 | **Imperva SecureSphere / WAF Gateway** | On-prem WAF appliance with auto-learning, virtual patching, database activity monitoring                                             | Managed rules + anomaly scoring. No auto-learning mode — you tune exclusions manually. No database monitoring — that's Microsoft Defender for SQL.                               |
-| **Barracuda WAF / CloudGen WAF**       | Reverse proxy WAF with URL protection, cookie security, cloaking, outbound data theft prevention                                     | Managed rules + custom rules. No outbound DLP — use Azure Information Protection or Defender for Cloud for data exfiltration detection.                                          |
+| **Barracuda WAF / CloudGen WAF**       | Reverse proxy WAF with URL protection, cookie security, cloaking, outbound data theft prevention                                     | Managed rules + custom rules for inbound requests. No equivalent outbound response-body DLP; design that control separately. |
 | **Citrix ADC / NetScaler AppFirewall** | WAF integrated into the ADC with form field consistency checks, SQL/XSS protection, cookie tampering detection, response-side checks | Managed rules cover SQL/XSS. No form field consistency or response-body inspection — WAF inspects requests, not responses.                                                       |
 | **ModSecurity (Apache/Nginx)**         | Open-source WAF engine running OWASP CRS rules in front of web servers                                                               | Most direct equivalent. Azure WAF's CRS rules are derived from the same OWASP project. Migration is conceptually straightforward — map your custom SecRules to custom WAF rules. |
 | **AWS WAF**                            | Cloud-native WAF with managed rule groups and custom rules                                                                           | Functionally equivalent. Both use managed + custom rule model. Azure WAF uses OWASP-based rule sets; AWS uses AWS-managed and marketplace rule groups.                           |
@@ -48,16 +49,16 @@ The key difference between all of these and Azure WAF: you don't manage the appl
 
 Be honest about the gaps:
 
-- **No response-body inspection.** Azure WAF inspects inbound requests only. If you need to scan responses for sensitive data leakage (credit card numbers, SSNs in error messages), you need a different tool — Microsoft Defender for Cloud or a third-party solution.
+- **No response-body inspection.** Application Gateway WAF inspects inbound requests. For sensitive data leakage in responses, implement application-side controls or a response-aware inspection solution. Defender for Cloud isn't a drop-in inline response-body DLP replacement. See the [WAF overview and scope](https://learn.microsoft.com/azure/web-application-firewall/ag/ag-overview).
 - **No auto-learning / positive security model.** Imperva and F5 can learn your application's normal behavior and auto-generate rules. Azure WAF uses a negative security model — it blocks known-bad patterns. You tune with exclusions, not learned baselines.
 - **No scripting engine.** F5 iRules and Citrix responder policies let you write arbitrary logic. Azure WAF custom rules are condition-based (match variables + operators + actions), not Turing-complete scripts. For complex logic, move it to the application layer or use Azure API Management policies in front.
 - **Limited protocol support.** Azure WAF handles HTTP/HTTPS, WebSocket, and HTTP/2. It doesn't inspect gRPC payloads, raw TCP, or non-HTTP protocols. For those, you need Azure Firewall or a network virtual appliance.
 
 ### What You Gain
 
-- **Managed rule updates.** Microsoft pushes DRS/CRS updates without you touching anything. New CVE drops on Tuesday, rule update is live by Thursday.
+- **Maintained managed rules.** Microsoft maintains the [DRS/CRS rule sets](https://learn.microsoft.com/azure/web-application-firewall/ag/application-gateway-crs-rulegroups-rules). Review new versions and tune changes before switching policies. There's no guaranteed two-day turnaround for every CVE, and WAF doesn't replace application patching.
 - **Native Azure integration.** WAF logs go to Log Analytics, Sentinel, Defender for Cloud. No syslog forwarders, no log parsing pipelines.
-- **Scale without capacity planning.** WAF_v2 autoscales with traffic. No sizing exercises, no "we need a bigger box" conversations.
+- **Managed scaling.** WAF_v2 supports autoscaling, but minimum/maximum capacity, quotas, backend limits, and scale-out latency still require planning.
 - **Per-site and per-URI policies.** One App Gateway, 40 sites, each with its own WAF policy. Try doing that with a single F5.
 
 ## How External Traffic Flows Through WAF

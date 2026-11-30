@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Azure Storage & Database Fundamentals"
 date: 2026-03-18
+updated: 2026-11-30
 tags: [posts, Azure, Storage, Databases, SQL, CosmosDB, Fundamentals]
 excerpt: "Storage redundancy, access tiers, blob/file/table/queue storage, SQL vs NoSQL, managed vs self-managed databases, and core Azure database services."
 hidden: true
@@ -104,6 +105,8 @@ Set policies to automatically move data between tiers:
 5. After 2,555 days (7 years) → Delete
 
 > Reference: [Access Tiers](https://learn.microsoft.com/azure/storage/blobs/access-tiers-overview), [Lifecycle Management](https://learn.microsoft.com/azure/storage/blobs/lifecycle-management-overview)
+
+**Newer options:** [Smart tier](https://learn.microsoft.com/azure/storage/blobs/access-tiers-smart) is generally available for block blobs in zone-redundant standard GPv2 accounts. It automatically manages hot/cool/cold placement, but doesn't use archive. The [access tiers overview](https://learn.microsoft.com/azure/storage/blobs/access-tiers-overview) also documents **Turbo tier (preview)** for SSD-backed performance within a general-purpose account; it requires preview eligibility and isn't a replacement for the standard tiers in this table.
 
 ---
 
@@ -267,13 +270,13 @@ Fully managed PostgreSQL with Flexible Server deployment option for more control
 
 Fully managed MySQL service supporting versions 5.7 and 8.0 with automatic backups and HA.
 
-### Azure Cache for Redis
+### Azure Managed Redis
 
-Managed in-memory cache with microsecond latency. Used for session caching, full-page caching, and leaderboards.
+Managed in-memory data store built on Redis Enterprise, used for session caching, application caching, and leaderboards. Use it as the starting point for new Redis workloads.
 
-**Tiers:** Basic (dev/test), Standard (production), Premium (clustering).
+**Existing Azure Cache for Redis deployments:** Enterprise and Enterprise Flash retire on **March 31, 2027**; Basic, Standard, and Premium retire on **September 30, 2028**. Those are different deadlines. Plan migration now, including endpoint and authentication changes, client clustering compatibility, data preservation, and a tested cutover.
 
-> Reference: [Azure Cache for Redis](https://learn.microsoft.com/azure/azure-cache-for-redis/cache-overview)
+> Reference: [Azure Managed Redis](https://learn.microsoft.com/azure/redis/overview), [Azure Cache for Redis retirement FAQ](https://learn.microsoft.com/azure/azure-cache-for-redis/retirement-faq)
 
 ---
 

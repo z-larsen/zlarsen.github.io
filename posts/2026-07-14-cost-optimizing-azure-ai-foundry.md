@@ -1,26 +1,27 @@
 ---
 layout: post.njk
-title: "Cost-Optimizing Azure AI Foundry: Tokens, PTUs, and the Provisioning Decision"
+title: "Cost-Optimizing Microsoft Foundry: Tokens, PTUs, and the Provisioning Decision"
 date: 2026-07-14
+updated: 2026-11-30
 tags: [posts, azure, foundry, ai, finops, cost-management, optimization, ptu, azure-openai]
 category: FinOps
 excerpt: "Foundry's cost model is a fork in the road: pay-as-you-go tokens versus provisioned throughput units. Pick wrong and you either throttle in production or pay for idle capacity. A starting-point guide to deployment types, PTU reservations, batch, prompt caching, and the model router."
 ---
 <!-- markdownlint-disable -->
 
-# Cost-Optimizing Azure AI Foundry: Tokens, PTUs, and the Provisioning Decision
+# Cost-Optimizing Microsoft Foundry: Tokens, PTUs, and the Provisioning Decision
 
-This is a deep dive in the [Azure Cost Optimization Playbook](/posts/2026-07-14-azure-cost-optimization-playbook/) series, and it has a companion piece. Before or after this one, read [Why AI Cost Optimization Is Different from Traditional FinOps](/posts/2026-04-22-finops-for-ai/) — that post explains *why* AI spend breaks the usual FinOps rules (volatile pricing, token-based billing, non-deterministic output). This post is the practical follow-up: given that AI is different, here's how you actually configure Azure AI Foundry to hit your performance goals without overpaying.
+This is a deep dive in the [Azure Cost Optimization Playbook](/posts/2026-07-14-azure-cost-optimization-playbook/) series, and it has a companion piece. Before or after this one, read [Why AI Cost Optimization Is Different from Traditional FinOps](/posts/2026-04-22-finops-for-ai/) — that post explains *why* AI spend breaks the usual FinOps rules (volatile pricing, token-based billing, non-deterministic output). This post is the practical follow-up: configuring Microsoft Foundry to meet your performance goals without overpaying.
 
 If you're deploying your first model, the single decision that determines most of your bill is coming up in the next section. Get it right and everything else is tuning.
 
-> **Current as of July 2026.** Foundry moves faster than almost anything on Azure — model names, deployment types, and pricing shift constantly, and the portal now spans both "Azure AI Foundry" and "Microsoft Foundry" branding. Everything here comes from Microsoft's [Foundry documentation](https://learn.microsoft.com/azure/ai-foundry/), but confirm current model pricing in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/).
+> **Revised November 30, 2026.** Microsoft Foundry is the current name; older Azure AI Foundry URLs can redirect to the new or classic documentation. Model, region, deployment type, and preview status matter. Start with the [Foundry documentation](https://learn.microsoft.com/azure/foundry/) and confirm rates for your exact deployment, not just its model family.
 
 ---
 
 ## The fork in the road: pay-per-token vs. provisioned
 
-Here's the model in simplified terms. Every model deployment in Foundry bills one of two ways:
+For Azure OpenAI and other supported token/PTU offerings in Foundry, the central decision is between these two billing models. It isn't the whole platform: managed-compute deployments can instead bill for allocated GPUs, and tools, storage, and search can add separate charges.
 
 - **Pay-as-you-go (per token).** You're charged for the input and output tokens you actually consume. No idle cost, no commitment. Cost scales directly with usage.
 - **Provisioned throughput (per PTU-hour).** You reserve dedicated model-processing capacity — measured in **Provisioned Throughput Units (PTUs)** — and pay an hourly rate for it whether or not you send a single request.
@@ -81,7 +82,9 @@ Same discipline as everywhere in this series: **prove your steady-state PTU base
 
 ## Size for baseline, spill over for the peaks
 
-There's a newer feature that changes how aggressively you should size PTUs: [spillover for provisioned deployments](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/spillover-traffic-management) (preview). Pair a provisioned deployment with a standard one, and when traffic exceeds what your PTUs can serve, the overflow automatically routes to pay-as-you-go instead of returning 429s. The billing stays clean: requests served by your PTUs cost only the hourly provisioned rate, and only the spilled-over requests bill at standard input/cached/output token rates.
+There's a feature that changes how aggressively you can size PTUs: [spillover for provisioned deployments](https://learn.microsoft.com/azure/foundry/openai/how-to/spillover-traffic-management). Configure a Standard target in the **same Foundry resource**, matching the provisioned deployment's model and version. Spillover retries eligible non-200 responses, such as PTU-exhaustion 429s, against that target. Requests served by Standard incur its token charges.
+
+**Spillover isn't a no-429 guarantee.** The Standard target can also fail or throttle, in which case its response is returned. Monitor both deployments, preserve application retry/error handling, and budget for the extra consumption. Spillover can be enabled deployment-wide or per request; the deployment-wide setting takes precedence when both are supplied.
 
 The cost consequence is the important part — **you can size PTUs for your baseline instead of your peak.** Without spillover you're stuck choosing between over-provisioning PTUs to survive spikes (idle capacity most of the time) or throttling at the worst moment. With it, you provision for the steady state and let standard absorb the occasional surge. For a workload with a predictable floor and an unpredictable ceiling, that's the single best answer to "how many PTUs?"
 
@@ -92,7 +95,7 @@ The cost consequence is the important part — **you can size PTUs for your base
 Beyond the deployment-type decision, four features quietly cut AI spend and new users routinely miss them:
 
 1. **Prompt caching.** For [supported models](https://learn.microsoft.com/azure/foundry/openai/how-to/prompt-caching), if the *beginning* of your prompt is identical across requests — a long system prompt, a fixed instruction block, a shared context — the cached input tokens are billed at a discount on Standard deployments, and at **up to a 100% discount on input tokens on Provisioned deployments.** If you have a big static system prompt, structure it to sit at the front of every request and let caching do the rest. It also cuts latency.
-2. **The [model router](https://learn.microsoft.com/azure/ai-foundry/openai/concepts/model-router).** A single deployment that inspects each prompt and routes it to the cheapest model that can handle it well — reserving your expensive flagship for the prompts that actually need it. For mixed workloads, that's real money saved without a quality hit on the hard prompts. The router itself is generally available — on Global Standard (28 Azure regions) and Data Zone Standard (21 regions) — and for agentic requests it can now route across eligible Anthropic and open-source models in addition to OpenAI, so you're no longer locked to a single provider's lineup.
+2. **The [model router](https://learn.microsoft.com/azure/foundry/openai/concepts/model-router).** Route requests across supported models using **Balanced**, **Quality**, or **Cost** mode rather than paying a flagship rate for every prompt. The model pool varies by deployment and changes over time. A dedicated router deployment offers configuration and rate-limit control. Deployment-free **Auto**, session affinity, and reusing your existing OpenAI PTU/PAYG deployments first are **preview** capabilities. Evaluate quality, latency, and cost on your own prompts; routing doesn't guarantee unchanged answer quality.
 3. **Batch for anything that can wait.** Worth repeating because it's the biggest single discount: if a job doesn't need a real-time answer, running it through Global Batch cuts the token cost in half.
 4. **[Dynamic quota](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/dynamic-quota) (preview).** For standard deployments, this lets Azure temporarily grant *more* throughput than your TPM setting when spare capacity exists — so bulk jobs, RAG embedding runs, and offline analysis push through faster instead of hitting 429s early. The extra calls bill at normal rates (it's throughput headroom, not a discount) and it never drops you below your configured quota. Leave it off only where volatile throughput would hurt the experience.
 
@@ -100,12 +103,13 @@ Beyond the deployment-type decision, four features quietly cut AI spend and new 
 
 ## If you fine-tune, mind the hosting clock
 
-Fine-tuning earns its own warning because its cost model surprises people. Training is a one-time charge — but **a deployed fine-tuned model bills an hourly hosting fee the entire time it exists, whether or not anyone calls it.** Microsoft's [fine-tuning cost guidance](https://learn.microsoft.com/azure/foundry/openai/how-to/fine-tuning-cost-management) uses an example of **$1.70/hour** for a Standard-hosted fine-tune, on top of the usual per-token charges — that's roughly $1,200 a month for a model sitting idle.
+Fine-tuning needs a separate training and serving budget. Microsoft's [current cost guidance](https://learn.microsoft.com/azure/foundry/openai/how-to/fine-tuning-cost-management) distinguishes **Standard/Global Standard** hosting fees plus tokens, **provisioned** PTU charges, **Developer** deployments with tokens but no hourly hosting fee, and **managed compute** billed in GPU-hours. A single historical dollar-per-hour example doesn't describe all of these.
 
-Two things follow:
+A few practical implications:
 
-- **Don't leave experimental fine-tunes deployed.** A model you fine-tuned for a proof-of-concept and forgot about is pure burn. You can keep the trained model **stored in Foundry at no cost** and only deploy it when you actually need to serve traffic. (Azure auto-deletes a fine-tuned *deployment* after 15 days of zero calls — but don't lean on that as cleanup; 15 days of idle hosting is still a bill.)
-- **Justify the hosting floor against real usage.** A fine-tune only makes economic sense when its traffic is high enough that the quality gain beats prompt-engineering a base model — because you pay that hourly floor before a single token flows.
+- **Delete unused paid deployments.** Hosting, PTUs, or allocated GPUs can continue billing while idle. Don't depend on an assumed automatic cleanup deadline to stop those charges.
+- **Use Developer for evaluation, not production.** It has no availability or data-residency guarantees and is removed after **24 hours regardless of use**. Confirm model compatibility before choosing it.
+- **Measure the benefit.** Compare serving and training costs with the quality improvement over a base-model prompt or retrieval approach.
 
 ---
 
@@ -136,7 +140,7 @@ The [FinOps for AI post](/posts/2026-04-22-finops-for-ai/) covers this in depth,
 
 ## To Sum it up
 
-Foundry cost optimization starts with one decision: pay-as-you-go tokens for spiky and early-stage workloads, provisioned PTUs for steady high-throughput production, batch for anything asynchronous. Size PTUs with the calculator rather than guessing, remember output tokens cost more than input, and let per-minute proration serve short-term spikes. Once your baseline is stable, a one-month or one-year PTU reservation discounts it — and provisioned spillover lets you size those PTUs for the baseline rather than the peak. Then layer on the forgotten levers — prompt caching (up to 100% off cached input on provisioned), the model router, dynamic quota, and 50%-off batch — and you've configured for performance and cost at the same time. If you fine-tune, remember the hourly hosting fee runs whether the model is called or not, so don't leave idle fine-tunes deployed. And once more than one team shares your models, put an AI gateway in front to cap per-consumer tokens, cache semantically similar prompts, and meter who's spending what.
+For token/PTU offerings, start with the deployment type, measure a baseline, and only then reserve capacity. Use caching, batch, and model routing where they fit the workload. Treat spillover as another billed dependency, not guaranteed capacity. For fine-tunes, distinguish token, hosting, PTU, and GPU charges before deploying. Once teams share models, an AI gateway adds per-consumer controls and attribution.
 
 For the *why* behind all of this — why AI pricing is so volatile and what that means for your practice — read the companion piece: [Why AI Cost Optimization Is Different from Traditional FinOps](/posts/2026-04-22-finops-for-ai/).
 

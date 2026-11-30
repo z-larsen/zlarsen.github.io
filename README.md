@@ -8,10 +8,10 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 
 | Date       | Title                                                                                                                  |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 2026-07-17 | [Azure Front Door: What It Is, How to Deploy It, and Every Config Option Explained](posts/2026-07-17-azure-front-door-complete-guide.md) |
+| 2026-07-17 | [Azure Front Door: Deployment, Key Settings, and Edge Features](posts/2026-07-17-azure-front-door-complete-guide.md) |
 | 2026-07-14 | [Cost-Optimizing Microsoft Fabric: Capacity, Smoothing, and the Pause Button](posts/2026-07-14-cost-optimizing-microsoft-fabric.md) |
 | 2026-07-14 | [Cost-Optimizing Azure Storage: Reservations, Tiers, and the Charges That Add Up](posts/2026-07-14-cost-optimizing-azure-storage.md) |
-| 2026-07-14 | [Cost-Optimizing Azure AI Foundry: Tokens, PTUs, and the Provisioning Decision](posts/2026-07-14-cost-optimizing-azure-ai-foundry.md) |
+| 2026-07-14 | [Cost-Optimizing Microsoft Foundry: Tokens, PTUs, and the Provisioning Decision](posts/2026-07-14-cost-optimizing-azure-ai-foundry.md) |
 | 2026-07-14 | [The Azure Cost Optimization Playbook: A FinOps Starting Point](posts/2026-07-14-azure-cost-optimization-playbook.md)  |
 | 2026-07-06 | [SHIR, ADF, and Synapse: Networking a Hybrid Data Pipeline (and Where Fabric Fits)](posts/2026-07-06-shir-adf-synapse-networking.md) |
 | 2026-07-06 | [Adding Model Providers to GitHub Copilot and VS Code](posts/2026-07-06-model-providers-copilot-vscode.md)             |
@@ -33,7 +33,7 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 | 2026-04-22 | [Why AI Cost Optimization Is Different from Traditional FinOps](posts/2026-04-22-finops-for-ai.md)                     |
 | 2026-04-18 | [Azure Landing Zone: Brownfield Transition Guide](posts/2026-04-18-azure-landing-zone-brownfield.md)                   |
 | 2026-04-18 | [Microsoft AI Tools Compared: M365 Copilot vs Copilot Studio vs Foundry](posts/2026-04-18-microsoft-ai-tools-compared.md) |
-| 2026-04-16 | [Azure FinOps Multitool: A Fast Track to Cost Optimization](posts/2026-4-16-azure-finops-multitool.md)                 |
+| 2026-04-16 | [FinOps Explorer: Azure Cost Scans and Pre-Credit Forecasting](posts/2026-4-16-azure-finops-multitool.md)             |
 | 2026-03-18 | [New to Azure? Start Here](posts/2026-03-18-new-to-azure-start-here.md)                                                |
 | 2026-03-18 | [Azure Networking Fundamentals](posts/2026-03-18-azure-networking-fundamentals.md)                                     |
 | 2026-03-18 | [Azure Storage & Database Fundamentals](posts/2026-03-18-azure-storage-database-fundamentals.md)                       |
@@ -50,7 +50,7 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 
 | Tool                                                                         | Description                                                                           |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [Azure FinOps Multitool](https://github.com/z-larsen/Azure-FinOps-Multitool) | Tenant-wide FinOps scanner -- costs, tags, optimization, policy, and maturity scoring |
+| [FinOps Explorer](https://github.com/z-larsen/FinOps-Explorer) | Unofficial PowerShell terminal preview for Azure cost scans and pre-credit forecasting |
 | [Azure Resource Tagger](https://github.com/z-larsen/AzureResourceTagger)     | Bulk tag scanning, gap analysis, and application for Azure subscriptions              |
 
 ## Stack
@@ -58,3 +58,9 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 - [Eleventy](https://www.11ty.dev/) static site generator
 - Deployed via GitHub Actions to GitHub Pages
 - Custom domain: zlarsen.cloud
+
+## Content revisions
+
+Keep each post's original `date` and filename to preserve publication order and existing URLs. When substantively reviewing or updating an article, add `updated: YYYY-MM-DD` to its YAML front matter. The post header renders a separate **Last updated** date only when that field is present.
+
+Link Azure changes to current official Microsoft documentation, distinguish preview features from generally available ones, and label sample prices and dated service notices. Tool-specific claims should match the linked public release rather than unpublished functionality.

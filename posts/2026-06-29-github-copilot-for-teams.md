@@ -2,9 +2,10 @@
 layout: post.njk
 title: "GitHub Copilot for Teams: What It Is, How to License It, and How It Bills"
 date: 2026-06-29
+updated: 2026-11-30
 tags: [posts, github, github-copilot, ai, developer-tools, vs-code, productivity]
 category: AI
-excerpt: "Now that the Git fundamentals are in place, this post adds GitHub Copilot on top: what it actually is, how the plans differ, how the new AI Credits billing works as of June 2026, and how to fold it into the daily commit-branch-PR process without burning through your allowance."
+excerpt: "Add GitHub Copilot to the team workflow: current plans, enterprise Copilot access, AI Credits billing, and practical ways to manage usage. Licensing and billing reviewed November 2026."
 ---
 <!-- markdownlint-disable -->
 
@@ -12,7 +13,7 @@ excerpt: "Now that the Git fundamentals are in place, this post adds GitHub Copi
 
 In the [Git for Teams post](/posts/2026-06-18-git-for-teams-github-copilot/) I made a point of putting Copilot last, because it's far more useful once you understand the workflow it's accelerating. This post picks up exactly there. You know the commit-branch-PR process now, so let's add the AI on top of it: what Copilot actually is, which plan to pick, how the billing works after the June 2026 change, and how to connect it to the work you're already doing.
 
-One warning up front. This is the topic that changes faster than anything else I write about. Models, plan names, and billing all shift on a near-monthly cadence. Everything here is current as of **June 2026**.
+One warning up front: models, plan names, and billing change frequently. The plan and billing guidance below was reviewed against GitHub's official documentation on **November 30, 2026**. Organization policies and spending controls can restrict advertised features.
 
 ## What GitHub Copilot Actually Is
 
@@ -26,6 +27,7 @@ Copilot is an AI assistant that lives inside your editor and a few other tools. 
 | **Chat (Edit mode)**      | Apply targeted edits across files you pick                                       | Make a reviewer's requested change quickly                    |
 | **Chat (Agent mode)**     | Plans and runs multi-step tasks, including terminal commands, with your approval | Larger changes across many files                              |
 | **Copilot CLI**           | Copilot in the terminal                                                          | Ask for a command or let it work in a repo from the shell     |
+| **Copilot app**           | A workspace for agent-assisted work across repositories                          | Coordinate tasks, inspect changes, and review results         |
 | **Code review**           | Reviews a PR or a selection in your IDE                                          | A first pass before a human reviewer                          |
 | **Cloud agent**           | Runs a task on GitHub's infrastructure and opens a PR                            | Hand off a scoped task and review the result                  |
 
@@ -35,23 +37,24 @@ Under all of these is a catalog of models from OpenAI, Anthropic, and Google, pl
 
 ## Picking a Plan
 
-There are seven plans. Most people only need to understand which bucket they're in: individual, or covered by an organization.
+Start by separating individual plans, seat-based team plans, and the metered **Copilot access** option available to eligible enterprises. All current plans include the CLI and Copilot app, subject to feature limits and administrator policy.
 
-| Plan           | Price (June 2026)        | Who it's for                                                                         |
+| Plan           | Price (November 2026, USD) | Who it's for                                                                         |
 | -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
 | **Free**       | $0                       | Trying it out. Limited features, auto model selection only, 2,000 completions/month  |
-| **Student**    | Free (verified students) | Students. Unlimited completions, limited chat and agent use                          |
+| **Student**    | Free (verified students) | Students. Unlimited completions; auto model selection only; usage limits apply       |
 | **Pro**        | $10/month                | Individual developers who want the full feature set                                  |
 | **Pro+**       | $39/month                | Power users who want a bigger monthly allowance and premium models                   |
 | **Max**        | $100/month               | High-volume users who want the largest individual allowance                          |
 | **Business**   | $19/seat/month           | Teams and organizations, with central policy control                                 |
 | **Enterprise** | $39/seat/month           | Enterprises on GitHub Enterprise Cloud, with a larger shared pool and extra controls |
+| **Copilot access** | $0 seat with a GitHub Enterprise Cloud license, or $10/user/month for Copilot Standalone | Eligible enterprises; metered usage billed separately, **no included credits** |
 
 A few things worth knowing before you pick:
 
 - **Max is the newest tier.** If you've been on Pro+ and still hit your ceiling regularly, Max is the step above it. If you've never run out, you don't need it.
 - **Business and Enterprise are seat-based and managed centrally.** An admin assigns seats, sets policy, and the org gets a shared pool of usage rather than each person managing their own.
-- **There's a temporary sign-up pause.** As of April 22, 2026, new self-serve sign-ups for Copilot Business on organizations using GitHub Free and GitHub Team plans are paused. If that's you, you'll be routed to sales rather than self-serve.
+- **A $0 Copilot access seat isn't free usage.** The eligible enterprise pays for metered consumption separately, without the included pool in Business or Enterprise. Compare the total seat-plus-usage bill, not just the seat price.
 - **Enterprise Server is out.** Copilot isn't available for GitHub Enterprise Server, only the cloud.
 
 For a verified student, the Student plan is the obvious starting point. For most working developers paying their own way, Pro at $10 is the move. For a team, this should be a conversation with whoever owns your GitHub org, not an individual purchase.
@@ -60,7 +63,7 @@ For a verified student, the Student plan is the obvious starting point. For most
 
 This is the part that changed recently.
 
-As of **June 1, 2026**, Copilot usage is measured in **GitHub AI Credits**. The old "premium requests" model, where each prompt counted as one request against a monthly quota, is now legacy. It only still applies to Pro and Pro+ subscribers on an existing *annual* plan who chose to stay on it. Everyone else is on credits.
+The current billing model uses **GitHub AI Credits** rather than treating every prompt as one identical premium request. Check the [current individual billing guidance](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing) and your account's billing page; an old premium-request allowance isn't a reliable description of today's consumption.
 
 Here's the model in simplified terms.
 
@@ -72,7 +75,7 @@ Here's the model in simplified terms.
 
 So a quick question to a lightweight model costs a fraction of a credit. A long agent-mode session that reads and edits a dozen files with a frontier model costs many credits, because it's doing far more work. The cost tracks the work, not a flat per-prompt count.
 
-Each paid plan includes a **monthly allowance** of credits, made up of two parts:
+Paid **individual** plans include a monthly allowance of credits, made up of two parts:
 
 - **Base credits** are included with your subscription and never change.
 - **Flex allotment** is an extra monthly amount on top, which GitHub adjusts over time as model pricing and efficiency change. Your base is spent first, then the flex kicks in automatically.
@@ -102,7 +105,7 @@ Three options available to you:
 2. **Pay for more usage.** Set a dollar budget for additional credits at the same $0.01 rate. A $10 budget buys 1,000 more credits.
 3. **Wait it out.** Allowances reset on the 1st of each month at 00:00 UTC. Unused credits don't roll over.
 
-One nice detail: if you're on a paid plan and use **auto model selection** in chat, the CLI, or the cloud agent, you get a 10% discount on model costs. Letting Copilot pick the model is both simpler and slightly cheaper.
+GitHub documents a **10% auto-model-selection discount for paid users in Copilot Chat or the cloud agent**. Don't assume it applies to every surface or stacks with every promotion; check current billing terms for the workflow you use.
 
 ## Keeping Credit Usage Sane
 
@@ -160,4 +163,4 @@ Completions are the free, always-on aspect to take advantage of. Chat and the ag
 
 From here the interesting work is customization: custom instructions, prompt files, agent workflows, and MCP servers that connect Copilot to your real tools. That's where it stops being autocomplete and starts being a genuine part of the team's process. More on that in the next posts.
 
-For the canonical references that stay current as this changes, start with [Plans for GitHub Copilot](https://docs.github.com/en/copilot/get-started/plans) and [Usage-based billing for individuals](https://docs.github.com/en/copilot/concepts/billing/usage-based-billing-for-individuals).
+For the canonical references that stay current as this changes, start with [Plans for GitHub Copilot](https://docs.github.com/en/copilot/get-started/plans), [Usage-based billing for individuals](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing), and [Organization and enterprise billing](https://docs.github.com/en/copilot/concepts/billing-and-usage/organizations-and-enterprises/billing).

@@ -2,6 +2,7 @@
 layout: post.njk
 title: "Cost-Optimizing Microsoft Fabric: Capacity, Smoothing, and the Pause Button"
 date: 2026-07-14
+updated: 2026-11-30
 tags: [posts, azure, fabric, finops, cost-management, optimization, capacity, analytics]
 category: FinOps
 excerpt: "Fabric bills on capacity units, and the levers are unlike anything else on Azure — smoothing, bursting, throttling, surge protection, pause/resume, and reservations. A starting-point guide to sizing your first F SKU for performance without overpaying."
@@ -14,15 +15,15 @@ This is a deep dive in the [Azure Cost Optimization Playbook](/posts/2026-07-14-
 
 Microsoft Fabric is one of the easier services on Azure to overspend on, and it's almost always for the same two reasons: someone sized the capacity "to be safe," and someone left a dev capacity running all weekend. Both are avoidable once you understand how Fabric actually bills — which is genuinely different from a VM or a database, so it's worth a few minutes to get right.
 
-> **Current as of July 2026.** Fabric's capacity model evolves quickly. Everything here is drawn from Microsoft's [Fabric documentation](https://learn.microsoft.com/fabric/enterprise/), but confirm current SKU pricing in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) before committing.
+> **Revised November 30, 2026.** Fabric now documents both provisioned and on-demand billing models. The capacity advice below applies to provisioned workloads unless stated otherwise. Confirm availability, preview restrictions, and regional pricing in the linked documentation before committing.
 
 ---
 
 ## How Fabric bills: capacity units, not usage
 
-Here's the model in simplified terms. When you buy a Fabric capacity, you pick an **F SKU** — F2, F4, F8, all the way up to F2048. The number is the count of **Capacity Units (CUs)**, which is a pooled measure of compute that every Fabric workload draws from: Power BI, Data Warehouse, Data Engineering (Spark), Real-Time Intelligence, Data Factory pipelines, all of it.
+For a provisioned Fabric capacity, you pick an **F SKU** such as F2, F4, or F64. The number is its **Capacity Units (CUs)**, a shared compute pool for workloads assigned to that capacity. Operations moved to a separately billed on-demand category don't draw from that shared pool.
 
-The crucial part: **you pay for the SKU you provisioned, not the work you actually ran.** An idle F64 costs the same as a fully loaded F64. That single fact drives almost every cost decision in Fabric — because the way you save money isn't by using less, it's by *provisioning less* and *turning it off when you're not using it*.
+The crucial part: **the provisioned capacity charge continues while that capacity is active**, even if idle. Separate on-demand, overage, and storage charges can sit on top. Right-sizing and pause scheduling address the provisioned charge, not every meter on the bill.
 
 That leads to the two most important levers in Fabric, which don't really exist anywhere else on Azure: **smoothing** and **pause/resume**.
 
@@ -30,9 +31,9 @@ That leads to the two most important levers in Fabric, which don't really exist 
 
 ## Smoothing and bursting: why your capacity feels bigger than it is
 
-Fabric doesn't bill you the instant a job runs. Instead it uses [smoothing](https://learn.microsoft.com/fabric/enterprise/throttling): it spreads the compute cost of an operation across a future window rather than charging it all at once. Interactive operations smooth over a short window; scheduled background jobs (like a nightly Spark refresh) smooth over up to 24 hours.
+For provisioned workloads, [smoothing](https://learn.microsoft.com/fabric/enterprise/throttling) spreads **CU consumption for utilization and throttling**, not the price of an individual job. Interactive operations smooth over 5–64 minutes depending on consumption; background operations smooth over 24 hours. On-demand consumption isn't smoothed.
 
-Paired with smoothing is **bursting** — Fabric will temporarily use more compute than your SKU nominally provides to finish a job faster, then smooth the cost of that burst across the following period.
+Paired with smoothing is **bursting** — Fabric can temporarily use more compute than the SKU nominally provides, then smooth the CU usage across future timepoints.
 
 Why does this matter for cost? Because it means **a smaller SKU can often handle a workload that looks too big for it**, as long as the demand is uneven (spiky jobs with quiet gaps in between). Smoothing fills the valleys with the peaks. New users routinely oversize because they look at a peak-hour spike and assume they need a SKU that covers it outright. They usually don't. Size for the *smoothed average*, not the instantaneous peak — and let bursting absorb the spikes.
 
@@ -42,17 +43,17 @@ The catch: if you consistently run above your capacity, smoothing runs out of ru
 
 ## Throttling, surge protection, and the 3x overage trap
 
-When sustained demand exceeds what your capacity plus smoothing can absorb, Fabric applies a [throttling policy](https://learn.microsoft.com/fabric/enterprise/throttling): interactive requests start getting delayed, and eventually rejected. In-flight operations aren't killed, but new work queues up. This is Fabric telling you the SKU is undersized for the *sustained* load.
+When sustained demand exceeds what smoothing can absorb, Fabric applies its [throttling stages](https://learn.microsoft.com/fabric/enterprise/throttling): above **10 minutes of future capacity** it delays new interactive requests by 20 seconds; above **60 minutes** it rejects interactive requests; above **24 hours** it rejects all new requests. In-flight operations can finish. Rejection isn't a guarantee that every workload will queue and retry for you.
 
 You have a few ways out, and they have very different cost consequences:
 
 | Response | What it does | Cost impact |
 | --- | --- | --- |
 | **Scale up temporarily** | Move to a larger SKU to burn down the carryforward faster | Higher hourly rate while scaled up; often the cleanest fix |
-| **Pause / resume** | Clears throttling immediately and settles outstanding usage | A one-time settlement bill (see below), then you're clean |
-| **Enable capacity overage** | Lets work continue past the limit | Charged at **3x** the normal rate — use sparingly |
+| **Pause / resume** | Settles outstanding usage and resets future consumption, but makes content unavailable | A one-time settlement bill; check downtime before using |
+| **Capacity overage** | Eligible excess usage is billed separately to avoid capacity throttling | **3x pay-as-you-go**, with rolling threshold controls |
 
-That last row is the trap. Capacity overage keeps you running, but at three times the normal rate. It's an emergency valve, not a strategy. If you're regularly paying overage, you've found a signal that your SKU is genuinely too small — scale up or reserve, don't bleed 3x.
+That last row is the trap. [Capacity overage](https://learn.microsoft.com/fabric/enterprise/capacity-overage-overview) bills eligible excess usage at **three times the pay-as-you-go rate**, not three times a discounted reservation rate. It is **enabled by default on new capacities**, so inspect the creation settings. Its rolling 24-hour threshold isn't a hard cap: periodic evaluation and in-flight work can take charges past it. Overage doesn't increase the SKU's compute resources.
 
 To stop *background* jobs from pushing you into overage in the first place, turn on [surge protection](https://learn.microsoft.com/fabric/enterprise/surge-protection) (available on Fabric F SKUs). It rejects new background jobs above a threshold you set, protecting your interactive users from a runaway batch job. It won't stop in-progress jobs, and it doesn't guarantee interactive requests are never delayed — but it's a cheap guardrail against the exact scenario that generates surprise overage.
 
@@ -60,7 +61,7 @@ To stop *background* jobs from pushing you into overage in the first place, turn
 
 ## Pause and resume: the biggest, most-ignored lever
 
-This is the one that saves the most money and the one new users most often forget exists. Fabric capacities can be [paused](https://learn.microsoft.com/fabric/enterprise/pause-resume), and **a paused capacity costs nothing for compute.**
+Fabric capacities can be [paused](https://learn.microsoft.com/fabric/enterprise/pause-resume) to stop ongoing pay-as-you-go capacity compute charges. **Pausing doesn't cancel a reservation commitment or stop storage charges**, and it makes capacity-backed content unavailable. It is a cost lever for suitable idle environments, not free extra capacity or a safe reset for busy production reports.
 
 Think about what that means for non-production capacities. A dev or test F SKU that only gets used during business hours is idle roughly 75% of the week. Pause it nights and weekends and you've cut its bill by that much — no re-architecting, no SKU change, just turning it off.
 
@@ -81,17 +82,19 @@ Before you reach for pause scheduling and reservations, get the size right. Micr
 2. **Scale up** — move to a larger SKU when the *whole* capacity is genuinely undersized for sustained demand.
 3. **Scale out** — distribute workloads across multiple capacities so a heavy workload doesn't starve everything else.
 
-A less obvious pattern worth knowing: **standby (or "rescue") capacity.** Keep a second capacity provisioned but *paused* — costing nothing — and resume it only during a known spike (quarter-end close, a big migration, a demo), then pause it again. You get burst headroom without paying for it 24/7. It's the pause button used offensively instead of defensively.
+A standby capacity can help with a planned spike: create it, pause it, and resume it when needed. Pausing stops its ongoing pay-as-you-go compute meter, not storage or a reservation commitment. Workspaces must be assigned to use it; a second capacity doesn't automatically add CUs to the first.
 
-And for workloads that actually matter, **isolate your tier-1 capacity.** Don't let an experimental Spark notebook and your executive Power BI reports share the same CUs. A dedicated capacity for critical workloads is worth the spend precisely because it keeps surge protection and throttling from ever touching the reports the business depends on.
+For critical reports, consider **workload isolation** so experimental jobs don't consume their provisioned pool. A dedicated capacity reduces contention; it doesn't prevent throttling if that dedicated workload itself is oversized.
 
 ---
 
-## Offload the heavy workload: Autoscale Billing for Spark
+## Offload the heavy workload: On-demand Billing for Apache Spark
 
-There's a newer lever that sidesteps the capacity math entirely for one of the heaviest workloads. With [Autoscale Billing for Spark](https://learn.microsoft.com/fabric/data-engineering/autoscale-billing-for-spark-overview), your Spark jobs stop drawing from the shared capacity and instead run on **dedicated serverless compute billed pay-as-you-go** — you're charged only for a job's actual runtime, with **no idle cost** and no contention with your other Fabric workloads.
+Microsoft now calls this **On-demand Billing for Apache Spark**. It has its own configuration and meter; don't confuse it with the broader category-based on-demand preview below.
 
-Why it matters: Spark is exactly the workload most likely to spike and shove your interactive users into throttling. Instead of scaling the *whole* capacity up to survive a bursty nightly job, you move Spark off the capacity, set a **maximum CU limit** as a budget ceiling, and let it scale on its own. Your Power BI reports keep their CUs; your Spark bill tracks real usage.
+With [On-demand Billing for Apache Spark](https://learn.microsoft.com/fabric/data-engineering/autoscale-billing-for-spark-overview), opted-in Spark jobs stop drawing from shared capacity and use separately billed serverless compute. This avoids shared-CU contention; it doesn't eliminate the existing capacity or storage bill.
+
+Instead of scaling the whole capacity for a bursty nightly job, you can offload Spark and set a **maximum CU limit** for concurrency. That's a quota-like compute limit, not a monthly spending cap. Jobs don't fall back to shared Fabric capacity when the limit is reached.
 
 A few specifics that matter:
 
@@ -100,6 +103,12 @@ A few specifics that matter:
 - **Track spend in Azure Cost Analysis** under the `Autoscale for Spark Capacity Usage CU` meter — it bills on the subscription, separate from your capacity.
 
 It isn't automatically cheaper. A steady, well-packed Spark workload can still be cheaper on reserved capacity — Microsoft's [Spark capacity planning guidance](https://learn.microsoft.com/fabric/data-engineering/spark-best-practices-capacity-planning) notes a reservation runs roughly 40% below pay-as-you-go. But for **bursty or unpredictable Spark**, paying only for runtime beats paying 24/7 for a capacity sized to survive the peaks. It's the same "provision less, pay for what you run" idea, aimed at the one workload that breaks capacity sizing hardest.
+
+## New: category-based on-demand billing and F0 (preview)
+
+[On-demand billing](https://learn.microsoft.com/fabric/enterprise/on-demand-billing) adds two choices: enable supported billing categories on an **F2-or-higher** capacity for a hybrid model, or use **F0** with zero provisioned CUs and consumption-based charges. F0 has no upfront capacity charge; it isn't a free-use tier.
+
+Enabled categories run outside the shared capacity compute limit and bill through separate meters. Other workloads on a hybrid capacity still use provisioned CUs and smoothing. Each category has a rolling 24-hour spend limit and quota, but the limit **isn't a hard billing cap**: evaluation happens periodically and running operations can finish and bill. On-demand billing isn't supported on trial capacities, and pausing a capacity pauses its on-demand categories too. Check category/region availability before treating this preview as a production cost plan.
 
 ---
 
@@ -130,7 +139,7 @@ The reservation covers capacity — but two costs live *outside* the CU model, a
 Everything above decays if it depends on someone remembering to click "pause" on Friday evening. Make it run itself:
 
 - **Schedule pause/resume and resizes** with the [Fabric CLI](https://learn.microsoft.com/fabric/enterprise/scale-capacity) or an automation runbook. A common pattern: scale up before the nightly batch window, scale down after; pause dev capacities outside business hours. This is the single highest-ROI automation in Fabric.
-- **Set utilization notifications** so you get alerted before a capacity is chronically overloaded — that's your signal to scale up or reserve rather than bleed 3x overage.
+- **Set utilization notifications** to detect chronic overload and optimize or resize. Buying a reservation alone only discounts billing; it doesn't add compute or fix throttling.
 - **Watch the [Fabric Capacity Metrics app](https://learn.microsoft.com/fabric/enterprise/metrics-app).** It's how you turn "the capacity feels busy" into actual numbers — which workloads consume which CUs, when the peaks land, and whether smoothing is keeping up. It also gives you the showback data to tell teams what their workloads actually cost.
 
 Map it back to the cycle: **Inform** with the Metrics app and notifications, **Optimize** by right-sizing and reserving, **Operate** by automating the schedule so the savings hold without anyone thinking about it.
@@ -139,23 +148,25 @@ Map it back to the cycle: **Inform** with the Metrics app and notifications, **O
 
 ## To Sum it up
 
-Fabric cost optimization comes down to a few ideas that don't exist anywhere else on Azure. You pay for the SKU, not the usage, so the wins come from *provisioning less* and *turning it off*. Smoothing and bursting mean you can usually size for the average, not the peak. Pause/resume is the biggest lever most people ignore — a paused capacity is free. Surge protection and utilization alerts keep you out of the 3x overage trap. And once your baseline is stable, a one- or three-year capacity reservation turns that steady spend into a discount. Offload bursty Spark to Autoscale Billing so it stops throttling everything else and bills only for runtime — and remember OneLake storage and mirrored data meter *outside* the SKU, even while the capacity is paused.
+For provisioned workloads, right-size using smoothed consumption, schedule pauses where downtime is acceptable, and reserve only the stable baseline. Separately track storage, Spark on-demand, category-based on-demand, and overage meters. Preview F0 and hybrid billing add flexibility, but neither a spend threshold nor the pause button guarantees a zero bill.
 
 Get the size right, automate the on/off schedule, reserve the baseline, and Fabric stops being the surprise line on your bill.
 
-Next in the series: [Cost-Optimizing Azure AI Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/), where the pay-as-you-go-versus-provisioned decision looks similar but the units — tokens and PTUs — behave nothing like capacity units.
+Next in the series: [Cost-Optimizing Microsoft Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/), where the pay-as-you-go-versus-provisioned decision looks similar but the units — tokens and PTUs — behave nothing like capacity units.
 
 ---
 
 ## References
 
+- [On-demand billing in Microsoft Fabric (preview)](https://learn.microsoft.com/fabric/enterprise/on-demand-billing)
+- [Capacity overage overview](https://learn.microsoft.com/fabric/enterprise/capacity-overage-overview)
 - [Pause and resume your capacity](https://learn.microsoft.com/fabric/enterprise/pause-resume)
 - [Understand your Fabric capacity throttling](https://learn.microsoft.com/fabric/enterprise/throttling)
 - [Surge protection](https://learn.microsoft.com/fabric/enterprise/surge-protection)
 - [Manage high compute usage and reduce throttling](https://learn.microsoft.com/fabric/enterprise/optimize-capacity)
 - [Scale your capacity](https://learn.microsoft.com/fabric/enterprise/scale-capacity)
 - [Save costs with Microsoft Fabric Capacity reservations](https://learn.microsoft.com/azure/cost-management-billing/reservations/fabric-capacity)
-- [Autoscale Billing for Spark in Microsoft Fabric](https://learn.microsoft.com/fabric/data-engineering/autoscale-billing-for-spark-overview)
+- [On-demand Billing for Apache Spark](https://learn.microsoft.com/fabric/data-engineering/autoscale-billing-for-spark-overview)
 - [OneLake compute and storage consumption](https://learn.microsoft.com/fabric/onelake/onelake-consumption)
 - [Cost of mirroring in Fabric](https://learn.microsoft.com/fabric/mirroring/overview#cost-of-mirroring)
 - [Fabric Capacity Metrics app](https://learn.microsoft.com/fabric/enterprise/metrics-app)

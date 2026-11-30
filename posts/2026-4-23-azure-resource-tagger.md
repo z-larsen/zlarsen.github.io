@@ -122,7 +122,7 @@ Here's the scenario this was built for:
 
 ## Related
 
-If you're looking at tagging as part of a broader FinOps initiative, the [Azure FinOps Multitool](https://github.com/z-larsen/Azure-FinOps-Multitool) covers cost analysis, optimization opportunities, policy management, and more. The Resource Tagger is a focused companion for the tagging piece specifically.
+For broader cost and tagging analysis, the public [FinOps Explorer preview](/posts/2026-4-16-azure-finops-multitool/) adds scoped cost scans and pre-credit forecasting. The Resource Tagger remains a separate, focused tool for tag application; the Explorer preview isn't a replacement for that write workflow.
 
 [Open source on GitHub](https://github.com/z-larsen/AzureResourceTagger). MIT licensed, contributions welcome.
 

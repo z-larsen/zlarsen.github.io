@@ -2,9 +2,10 @@
 layout: post.njk
 title: "The Azure Cost Optimization Playbook: A FinOps Starting Point"
 date: 2026-07-14
+updated: 2026-11-30
 tags: [posts, azure, finops, cost-management, optimization, fabric, foundry, storage]
 category: FinOps
-excerpt: "A practical, hub-and-spoke guide to optimizing Azure cost without wrecking performance. Start here, then branch into the deep dives on Microsoft Fabric, Azure AI Foundry, and Azure Storage — all framed around the FinOps Inform, Optimize, Operate cycle."
+excerpt: "A practical, hub-and-spoke guide to optimizing Azure cost without wrecking performance. Start here, then branch into the deep dives on Microsoft Fabric, Microsoft Foundry, and Azure Storage — all framed around the FinOps Inform, Optimize, Operate cycle."
 pinned: true
 ---
 <!-- markdownlint-disable -->
@@ -13,9 +14,9 @@ pinned: true
 
 Most cost optimization advice fails for the same reason most diets fail: it treats the symptom instead of the system. Someone sees a scary number on the bill, turns something off, feels good for a month, and then the spend creeps right back because nothing about how decisions get made actually changed.
 
-This post is the starting point for a short series that takes a different angle. Instead of a list of switches to flip, it's a way of thinking — the [FinOps](/posts/2026-01-16-azure-finops-framework/) cycle of **Inform, Optimize, Operate** — applied to the three Azure workloads I get asked about most: Microsoft Fabric, Azure AI Foundry, and Azure Storage at scale. The goal isn't the lowest possible bill. It's the *right* bill: the one where you're hitting your performance targets and not paying for anything you don't need to.
+This post is the starting point for a short series that takes a different angle. Instead of a list of switches to flip, it's a way of thinking — the [FinOps](/posts/2026-01-16-azure-finops-framework/) cycle of **Inform, Optimize, Operate** — applied to three workloads: Microsoft Fabric, Microsoft Foundry, and Azure Storage at scale. The goal isn't the lowest possible bill. It's the *right* bill: meeting performance targets without paying for things you don't need.
 
-> **Current as of July 2026.** Azure pricing, SKUs, and reservation terms change constantly. Every specific number in this series comes from Microsoft's own documentation and is used the way the docs use it — as an illustration of the *mechanics*, not a quote of today's price. Always confirm current rates in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) before you commit money.
+> **Series refreshed November 30, 2026.** The deep dives now cover Fabric on-demand billing/F0 preview and default overage settings, Foundry routing and fine-tune billing, and Smart tier storage eligibility. Sample prices illustrate mechanics, not current quotes. Confirm actual rates in the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) before committing money.
 
 ---
 
@@ -61,7 +62,7 @@ If you do nothing else from this post, do this. Everything downstream depends on
 The deep-dive posts are almost entirely about this phase. But the levers rhyme across every service, so here's the shared vocabulary:
 
 - **Right-size before you discount.** A reservation on an oversized resource just locks in waste for one to three years. Get the size right *first*, then buy the commitment. This order matters more than any single setting.
-- **Pause or delete what's idle.** Fabric capacities pause. AI Foundry deployments bill by the minute. Dev and test resources rarely need to run overnight. Idle time is the easiest money you'll ever save.
+- **Pause or delete what's idle.** Fabric pay-as-you-go capacity can pause, while storage and reservation commitments can remain billable. Foundry provisioned deployments accrue PTU charges while deployed; token, fine-tune hosting, and GPU meters have different rules. Stop the meter you actually use, not an assumed universal per-minute bill.
 - **Match the pricing model to the traffic pattern.** Steady, predictable load wants committed/provisioned pricing. Spiky, unpredictable load wants pay-as-you-go. The expensive mistake is using one where you need the other.
 - **Commit to what you know you'll use.** [Reservations, savings plans, and Azure Hybrid Benefit](/posts/2026-05-31-azure-cost-commitments/) deliver the biggest single discounts on Azure — often 30–60% — but only on the baseline you're confident about.
 - **Chase the little charges.** Transactions, data retrieval, egress, geo-replication, early-deletion fees. Individually tiny, collectively a huge line item at scale. The Storage post is largely about these.
@@ -74,9 +75,9 @@ This is where it gets specific. Each post below is a standalone starting point f
 
 ### 🟦 [Cost-Optimizing Microsoft Fabric](/posts/2026-07-14-cost-optimizing-microsoft-fabric/)
 
-Fabric bills on capacity units, and the levers are unlike anything else on Azure: smoothing, bursting, throttling, surge protection, pause/resume, and capacity reservations. If you're standing up your first F SKU, start here to avoid the two classic mistakes — oversizing "to be safe" and leaving dev capacities running 24/7.
+Fabric's provisioned model uses CUs, smoothing, throttling, pause/resume, and reservations. Separate on-demand and overage meters change the calculation. Start here before selecting an F SKU or evaluating the new hybrid/F0 preview.
 
-### 🟩 [Cost-Optimizing Azure AI Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/)
+### 🟩 [Cost-Optimizing Microsoft Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/)
 
 Foundry's cost model is a fork in the road: pay-as-you-go tokens versus provisioned throughput units (PTUs). Pick wrong and you either throttle in production or pay for idle capacity. This post covers deployment types, PTU reservations, batch, prompt caching, and the model router — and it pairs with [Why AI Cost Optimization Is Different from Traditional FinOps](/posts/2026-04-22-finops-for-ai/), which explains *why* the AI terrain breaks the usual rules.
 
@@ -114,4 +115,4 @@ Start with whichever deep dive matches what you're building. If you're standing 
 - [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/)
 - [FinOps Foundation framework](https://www.finops.org/framework/)
 
-*Related posts in this series: [Microsoft Fabric](/posts/2026-07-14-cost-optimizing-microsoft-fabric/) · [Azure AI Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/) · [Azure Storage](/posts/2026-07-14-cost-optimizing-azure-storage/) · Foundation reading: [Azure FinOps Framework](/posts/2026-01-16-azure-finops-framework/) · [Cost Commitments](/posts/2026-05-31-azure-cost-commitments/) · [FinOps for AI](/posts/2026-04-22-finops-for-ai/)*
+*Related posts in this series: [Microsoft Fabric](/posts/2026-07-14-cost-optimizing-microsoft-fabric/) · [Microsoft Foundry](/posts/2026-07-14-cost-optimizing-azure-ai-foundry/) · [Azure Storage](/posts/2026-07-14-cost-optimizing-azure-storage/) · Foundation reading: [Azure FinOps Framework](/posts/2026-01-16-azure-finops-framework/) · [Cost Commitments](/posts/2026-05-31-azure-cost-commitments/) · [FinOps for AI](/posts/2026-04-22-finops-for-ai/)*
