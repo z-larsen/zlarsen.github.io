@@ -2,7 +2,7 @@
 layout: post.njk
 title: "Setting Up a FinOps Hub: Components, Benefits, and Querying the Data"
 date: 2026-06-18
-updated: 2026-11-30
+updated: 2026-12-02
 tags: [posts, azure, finops, cost-management, finops-hub, data-explorer, fabric, focus]
 category: FinOps
 excerpt: "A FinOps hub turns raw Cost Management exports into an analytics platform. Explore its components, benefits, and data access through Microsoft Fabric, Azure Data Explorer, and the public FinOps Explorer preview."
@@ -68,7 +68,7 @@ Cost Management export (FOCUS)
    ingestion_ETL_dataExplorer pipeline
         │  ingests parquet into Kusto
         ▼
-   Data Explorer / Fabric  →  Power BI, KQL, MCP, the Multitool
+   Data Explorer / Fabric  →  Power BI, KQL, MCP, FinOps Explorer
 ```
 
 It also runs housekeeping pipelines: `config_ConfigureExports` creates the Cost Management exports for you (with managed exports enabled), `config_StartBackfillProcess` pulls historical months on first deploy, and daily/monthly schedule triggers keep current and prior-month data fresh.
@@ -161,12 +161,14 @@ Costs
 
 ### 3. FinOps Explorer
 
-The public [FinOps Explorer preview](/posts/2026-4-16-azure-finops-multitool/) can query a hub through an explicitly configured ADX or compatible Fabric **query endpoint** exposing the expected `Costs` schema. Summary queries run server-side, which is a better fit for large histories than loading raw files into a laptop's memory. It doesn't automatically discover or deploy a Fabric Eventhouse.
+This is where it comes full circle for me. [FinOps Explorer](/posts/2026-04-16-finops-explorer/), the terminal UI I built, can read cost data from a FinOps hub instead of calling the live Cost Management APIs. Point it at the hub's Data Explorer or Fabric Eventhouse query endpoint (the `FINOPS_HUB_KUSTO_URI` environment variable, with `FINOPS_HUB_KUSTO_DB` defaulting to `Hub`) and the cost scans aggregate inside the database, so only summaries come back to PowerShell. With no Kusto endpoint it can read a storage-only hub instead, which is meant for small datasets. It doesn't automatically discover or deploy a Fabric Eventhouse.
 
-This standalone terminal release isn't a bundled MCP server. Explicit hub/export failures are reported rather than silently replaced with a live API source, and inventory scans can still need live Azure access. Read the [current public prerequisites and limitations](https://github.com/z-larsen/FinOps-Explorer) before choosing source and scope.
+Explicit hub/export failures are reported rather than silently replaced with live API data, and inventory scans can still need live Azure access. The standalone terminal release isn't a bundled MCP server. Read the [current public prerequisites and limitations](https://github.com/z-larsen/FinOps-Explorer) before choosing source and scope.
+
+The hub also has an AI story of its own. The FinOps hub benefits explicitly call out an MCP server that "understands FinOps and seamlessly connects to your data", so you can ask GitHub Copilot or a custom agent plain-language questions and have it reason over your actual cost data. Between the hub's data model and an MCP layer on top, "where am I wasting money this month" becomes a question you can just ask.
 
 ## Conclusion
 
-A FinOps hub is the difference between *having* cost data and being able to *use* it. The template hands you a maintained data platform, storage for staging, Data Factory for the ETL, and Data Explorer or Fabric for fast analytics, all aligned to the open FOCUS schema. From there, query it in Fabric, KQL, Power BI, or a compatible tool such as FinOps Explorer.
+A FinOps hub is the difference between *having* cost data and being able to *use* it. The template hands you a maintained data platform, storage for staging, Data Factory for the ETL, and Data Explorer or Fabric for fast analytics, all aligned to the open FOCUS schema. From there, the data is yours to query in Fabric, KQL, Power BI, or FinOps Explorer, whichever fits how you work.
 
 If you're already living in Cost Management exports and feeling the ceiling, the hub is the natural next step. Start with the [FinOps hubs overview](https://learn.microsoft.com/en-us/cloud-computing/finops/toolkit/hubs/finops-hubs-overview) and the [deploy tutorial](https://learn.microsoft.com/en-us/cloud-computing/finops/toolkit/hubs/deploy).

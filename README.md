@@ -33,7 +33,7 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 | 2026-04-22 | [Why AI Cost Optimization Is Different from Traditional FinOps](posts/2026-04-22-finops-for-ai.md)                     |
 | 2026-04-18 | [Azure Landing Zone: Brownfield Transition Guide](posts/2026-04-18-azure-landing-zone-brownfield.md)                   |
 | 2026-04-18 | [Microsoft AI Tools Compared: M365 Copilot vs Copilot Studio vs Foundry](posts/2026-04-18-microsoft-ai-tools-compared.md) |
-| 2026-04-16 | [FinOps Explorer: Azure Cost Scans and Pre-Credit Forecasting](posts/2026-4-16-azure-finops-multitool.md)             |
+| 2026-04-16 | [FinOps Explorer: A Fast Track to Cost Optimization](posts/2026-04-16-finops-explorer.md)                             |
 | 2026-03-18 | [New to Azure? Start Here](posts/2026-03-18-new-to-azure-start-here.md)                                                |
 | 2026-03-18 | [Azure Networking Fundamentals](posts/2026-03-18-azure-networking-fundamentals.md)                                     |
 | 2026-03-18 | [Azure Storage & Database Fundamentals](posts/2026-03-18-azure-storage-database-fundamentals.md)                       |
@@ -48,10 +48,18 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 
 ## Tools
 
-| Tool                                                                         | Description                                                                           |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| [FinOps Explorer](https://github.com/z-larsen/FinOps-Explorer) | Unofficial PowerShell terminal preview for Azure cost scans and pre-credit forecasting |
-| [Azure Resource Tagger](https://github.com/z-larsen/AzureResourceTagger)     | Bulk tag scanning, gap analysis, and application for Azure subscriptions              |
+| Tool                                                                     | Description                                                                                                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| [FinOps Explorer](https://github.com/z-larsen/FinOps-Explorer)           | Unofficial standalone terminal UI for read-only Azure FinOps scans, pre-credit forecasting, and workload-growth analysis |
+| [Azure Resource Tagger](https://github.com/z-larsen/AzureResourceTagger) | Bulk tag scanning, gap analysis, and application for Azure subscriptions                                                  |
+
+## Post dates
+
+Each post shows its original `date` and, when the post changed on a later day, a **Last updated** date next to it (on the post, the blog list, and the home page).
+
+- The update date is the date of the post's last git commit, so the deploy workflow checks out full history (`fetch-depth: 0`). See `_data/postCommitDates.js` and `posts/posts.11tydata.js`.
+- To override it, set `updated: YYYY-MM-DD` in the post's front matter.
+- The label is hidden when the last update falls on the posting date, and in a shallow clone, where git can't give real dates, unless `updated` is set.
 
 ## Stack
 
@@ -61,6 +69,6 @@ Personal site and blog covering Azure architecture, FinOps, governance, and open
 
 ## Content revisions
 
-Keep each post's original `date` and filename to preserve publication order and existing URLs. When substantively reviewing or updating an article, add `updated: YYYY-MM-DD` to its YAML front matter. The post header renders a separate **Last updated** date only when that field is present.
+Keep each post's original `date` and filename to preserve publication order and existing URLs. If a post must move, preserve its old URL with a redirect. An explicit `updated: YYYY-MM-DD` front matter date overrides the git-derived update date described above.
 
 Link Azure changes to current official Microsoft documentation, distinguish preview features from generally available ones, and label sample prices and dated service notices. Tool-specific claims should match the linked public release rather than unpublished functionality.

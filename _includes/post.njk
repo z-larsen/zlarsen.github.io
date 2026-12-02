@@ -10,9 +10,9 @@ layout: base.njk
     <h1>{{ title }}</h1>
     <div class="post-meta">
       <time datetime="{{ page.date | htmlDateString }}">{{ page.date | readableDate }}</time>
-      {% if updated %}
-      <time class="post-updated" datetime="{{ updated | htmlDateString }}">Last updated {{ updated | readableDate }}</time>
-      {% endif %}
+      {%- if lastUpdated %}
+      <time class="post-updated" datetime="{{ lastUpdated | htmlDateString }}">Last updated {{ lastUpdated | readableDate }}</time>
+      {%- endif %}
       <span class="reading-time">{{ content | readingTime }}</span>
       {% if tags %}
       <div class="tags">

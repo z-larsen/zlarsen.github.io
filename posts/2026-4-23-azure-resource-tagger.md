@@ -122,7 +122,7 @@ Here's the scenario this was built for:
 
 ## Related
 
-For broader cost and tagging analysis, the public [FinOps Explorer preview](/posts/2026-4-16-azure-finops-multitool/) adds scoped cost scans and pre-credit forecasting. The Resource Tagger remains a separate, focused tool for tag application; the Explorer preview isn't a replacement for that write workflow.
+If you're looking at tagging as part of a broader FinOps initiative, [FinOps Explorer](/posts/2026-04-16-finops-explorer/) is the read-only companion. Its Tag Inventory, Tag Recommendations, and Cost by Tag scans show where tags are missing and how much spend they leave unallocated, alongside cost analysis, optimization findings, and policy inventory. The Resource Tagger is the focused tool for applying and removing those tags at scale.
 
 [Open source on GitHub](https://github.com/z-larsen/AzureResourceTagger). MIT licensed, contributions welcome.
 
